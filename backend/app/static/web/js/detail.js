@@ -1,5 +1,5 @@
 // Right column: everything about the selected bookmark.
-import { ai, summarizeBookmark, tagBookmarks } from "./ai.js";
+import { ai, relatedTo, summarizeBookmark, tagBookmarks } from "./ai.js";
 import { api } from "./api.js";
 import { removeCopy, saveCopy } from "./archive.js";
 import { favTile, openBookmark, tagChip } from "./bm.js";
@@ -67,6 +67,16 @@ export function renderDetail(root) {
       h("div", { class: "detail-acts" }, open, save, drop));
   })() : null;
 
+  const relatedBox = ai.semantic ? h("div", { class: "detail-section hidden" }, h("h4", {}, "Related")) : null;
+  if (relatedBox) {
+    relatedTo(b.id).then((hits) => {
+      const items = hits.filter((x) => state.bookmarks.has(x.id));
+      if (!items.length || !relatedBox.isConnected) return;
+      relatedBox.classList.remove("hidden");
+      relatedBox.append(...items.map((x) => h("a", { href: "#", class: "related-link", onclick: (e) => { e.preventDefault(); setView({ selected: x.id }); } }, state.bookmarks.get(x.id).title || state.bookmarks.get(x.id).url)));
+    }).catch(() => {});
+  }
+
   setChildren(root,
     h("div", { class: "detail-head" },
       favTile(b, true),
@@ -102,6 +112,7 @@ export function renderDetail(root) {
       h("dl", { class: "kv" },
         h("dt", {}, "Category"), h("dd", {}, cat ? h("a", { href: "#", onclick: (e) => { e.preventDefault(); setView({ mode: "category", category: cat.id }); } }, cat.name) : h("span", { class: "muted" }, "None")),
         h("dt", {}, "Collections"), h("dd", {}, boards.length ? boards.map((x, i) => [i ? ", " : "", h("a", { href: "#", onclick: (e) => { e.preventDefault(); setView({ mode: "board", board: x.id }); } }, `${x.emoji || ""} ${x.name}`.trim())]) : h("span", { class: "muted" }, "None")))),
+    relatedBox,
     h("div", { class: "detail-section" }, h("h4", {}, b.kind === "note" ? "Note" : "Notes"), notes),
     h("div", { class: "detail-section" }, h("h4", {}, "Activity"),
       h("dl", { class: "kv" },

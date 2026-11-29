@@ -29,6 +29,8 @@ DEFAULTS = {
     "max_chars": 6000,  # page text sent to the model (main cost lever)
     "language": "english",
     "timeout": 30,
+    "embed_provider": "none",  # none | openai | local (Claude has no embeddings API)
+    "embed_model": "",
     "summaries": 0,  # 1 = also write a short summary (off by default; it costs extra tokens)
 }
 SECRETS = ("claude_key", "openai_key", "local_key")
@@ -71,6 +73,7 @@ def public_config(cfg: dict) -> dict:
     out["openai_key_set"] = bool(cfg.get("openai_key"))
     out["local_key_set"] = bool(cfg.get("local_key"))
     out["summaries"] = bool(int(cfg.get("summaries") or 0))
+    out["semantic"] = embed_enabled(cfg)
     out["enabled"] = is_enabled(cfg)
     return out
 
@@ -82,6 +85,18 @@ def is_enabled(cfg: dict) -> bool:
         return bool(cfg.get("openai_key") and cfg["openai_model"])
     if cfg["provider"] == "local":
         return bool(cfg["local_url"] and cfg["local_model"])
+    return False
+
+
+def embed_model(cfg: dict) -> str:
+    return cfg.get("embed_model") or ("text-embedding-3-small" if cfg.get("embed_provider") == "openai" else "")
+
+
+def embed_enabled(cfg: dict) -> bool:
+    if cfg.get("embed_provider") == "openai":
+        return bool(cfg.get("openai_key") and embed_model(cfg))
+    if cfg.get("embed_provider") == "local":
+        return bool(cfg.get("local_url") and embed_model(cfg))
     return False
 
 
@@ -138,6 +153,27 @@ def complete(cfg: dict, system: str, user: str, max_tokens: int = 300) -> str:
         return data["choices"][0]["message"]["content"] or ""
     except (KeyError, IndexError, TypeError, AttributeError):
         raise AIError("provider_bad_response") from None
+
+
+def embed(cfg: dict, texts: list[str]) -> list[list[float]]:
+    """Embedding vectors for `texts` from OpenAI or an OpenAI-compatible server (Ollama, LM Studio...)."""
+    if not embed_enabled(cfg):
+        raise AIError("embeddings_not_configured")
+    timeout = int(cfg["timeout"])
+    if cfg["embed_provider"] == "openai":
+        url, headers = "https://api.openai.com/v1/embeddings", {"Authorization": f"Bearer {cfg['openai_key']}"}
+    else:
+        url = cfg["local_url"].rstrip("/") + "/embeddings"
+        headers = {"Authorization": f"Bearer {cfg['local_key']}"} if cfg.get("local_key") else {}
+    try:
+        data = _post(url, headers, {"model": embed_model(cfg), "input": texts}, timeout)
+        rows = sorted(data["data"], key=lambda r: r.get("index", 0))
+        vectors = [[float(x) for x in r["embedding"]] for r in rows]
+    except (KeyError, IndexError, TypeError, ValueError, AttributeError):
+        raise AIError("provider_bad_response") from None
+    if len(vectors) != len(texts) or not all(vectors):
+        raise AIError("provider_bad_response")
+    return vectors
 
 
 # --- tagging --------------------------------------------------------------
@@ -319,20 +355,28 @@ def auto_tag_background(user_id: int, bookmark_ids: list[str]) -> None:
     db = SessionLocal()
     try:
         cfg = load_config(db)
-        if not is_enabled(cfg):
+        chat, vectors = is_enabled(cfg), embed_enabled(cfg)
+        if not (chat or vectors):
             return
         for bid in bookmark_ids:
             bm = db.get(Bookmark, bid)
             if bm is None or bm.deleted or bm.owner_id != user_id:
                 continue
-            if not bm.tags:
+            if chat and not bm.tags:
                 try:
                     tag_bookmark(db, bm, cfg)
                 except Exception:  # noqa: BLE001  (best effort; the user can retry by hand)
                     db.rollback()
-            if int(cfg.get("summaries") or 0) and not bm.summary:
+            if chat and int(cfg.get("summaries") or 0) and not bm.summary:
                 try:
                     summarize_bookmark(db, bm, cfg)
+                except Exception:  # noqa: BLE001
+                    db.rollback()
+            if vectors:
+                try:
+                    from . import semantic
+
+                    semantic.embed_bookmarks(db, cfg, [bm])
                 except Exception:  # noqa: BLE001
                     db.rollback()
     finally:
@@ -344,5 +388,6 @@ def schedule_auto_tag(background, db: Session, user, created: list[str]) -> None
     user opted in (`ai_auto_tag`). Only the user's own bookmarks are tagged."""
     if not created or not (user.settings or {}).get("ai_auto_tag"):
         return
-    if is_enabled(load_config(db)):
+    cfg = load_config(db)
+    if is_enabled(cfg) or embed_enabled(cfg):
         background.add_task(auto_tag_background, user.id, list(created))

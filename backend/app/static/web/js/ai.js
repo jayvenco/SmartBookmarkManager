@@ -3,12 +3,12 @@ import { api } from "./api.js";
 import { pull, state } from "./state.js";
 import { toast } from "./utils.js";
 
-export const ai = { enabled: false, autoTag: false, provider: "none", summaries: false };
+export const ai = { enabled: false, autoTag: false, provider: "none", summaries: false, semantic: false };
 
 export async function loadAi() {
   try {
     const s = await api("GET", "/ai-status");
-    Object.assign(ai, { enabled: s.enabled, autoTag: s.auto_tag, provider: s.provider, summaries: !!s.summaries });
+    Object.assign(ai, { enabled: s.enabled, autoTag: s.auto_tag, provider: s.provider, summaries: !!s.summaries, semantic: !!s.semantic });
   } catch (_) {
     ai.enabled = false;
   }
@@ -66,3 +66,34 @@ export async function summarizeBookmark(id, clear = false) {
 }
 
 export const hasUnknown = (ids) => ids.some((id) => !state.bookmarks.has(id));
+
+// ---------- semantic search ----------
+const SEM_ERRORS = { provider_unreachable: "the embedding server is not reachable", provider_bad_response: "the embedding server answered in an unexpected format", embeddings_not_configured: "semantic search is not set up", too_many_requests: "slow down a little" };
+export const semError = (code) => SEM_ERRORS[code] || (String(code).startsWith("provider_http_") ? `the embedding provider refused the request (${code.slice(14)})` : String(code).replace(/_/g, " "));
+
+export async function semanticSearch(q) {
+  return (await api("GET", "/semantic?q=" + encodeURIComponent(q))).hits;
+}
+
+const relatedCache = new Map(); // id -> { at, hits }
+export async function relatedTo(id) {
+  const hit = relatedCache.get(id);
+  if (hit && Date.now() - hit.at < 60000) return hit.hits;
+  const hits = (await api("GET", `/bookmarks/${id}/related`)).hits;
+  relatedCache.set(id, { at: Date.now(), hits });
+  return hits;
+}
+
+export const semanticStatus = () => api("GET", "/semantic/status");
+
+/** Indexes the user's bookmarks in batches; `onProgress(pending)` after each batch. Returns an error code or null. */
+export async function buildIndex(onProgress = () => {}) {
+  await pull();
+  for (let guard = 0; guard < 500; guard++) {
+    const r = await api("POST", "/semantic/index");
+    if (!r.ok) return r.error;
+    onProgress(r.pending);
+    if (!r.pending || !r.done) return null;
+  }
+  return null;
+}

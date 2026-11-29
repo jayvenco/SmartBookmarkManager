@@ -19,6 +19,9 @@ export async function aiProviderForm() {
   const localKey = secret(s.local_key_set, "Optional");
   const maxChars = h("input", { type: "number", min: "500", max: "30000", value: String(s.max_chars) });
   const language = h("input", { value: s.language });
+  const embedProvider = h("select", {}, [["none", "Off"], ["openai", "OpenAI"], ["local", "Local server (same URL as above)"]].map(([v, t]) => h("option", { value: v }, t)));
+  embedProvider.value = s.embed_provider;
+  const embedModel = h("input", { value: s.embed_model, placeholder: "text-embedding-3-small  or  nomic-embed-text" });
   const summaries = h("input", { type: "checkbox", checked: s.summaries });
   const timeout = h("input", { type: "number", min: "5", max: "300", value: String(s.timeout) });
   const out = h("div", { class: "note" });
@@ -37,7 +40,7 @@ export async function aiProviderForm() {
   const body = (extra = {}) => {
     const b = {
       provider: provider.value, claude_model: claudeModel.value, openai_model: openaiModel.value, local_url: localUrl.value, local_model: localModel.value,
-      max_chars: Number(maxChars.value), language: language.value, timeout: Number(timeout.value), summaries: summaries.checked, ...extra,
+      max_chars: Number(maxChars.value), language: language.value, timeout: Number(timeout.value), summaries: summaries.checked, embed_provider: embedProvider.value, embed_model: embedModel.value.trim(), ...extra,
     };
     if (claudeKey.value.trim()) b.claude_key = claudeKey.value.trim();
     if (openaiKey.value.trim()) b.openai_key = openaiKey.value.trim();
@@ -57,6 +60,8 @@ export async function aiProviderForm() {
     field("Provider", provider), groups.claude, groups.openai, groups.local,
     field("Page text sent to the model (characters)", maxChars, "Lower is cheaper and faster."),
     field("Tag language", language), field("Timeout (seconds)", timeout),
+    field("Semantic search (embeddings)", embedProvider, "Finds bookmarks by meaning. Claude has no embeddings, so pick OpenAI (uses the OpenAI key) or a local server (uses the local URL and key)."),
+    field("Embedding model", embedModel, "Leave empty for OpenAI's default. Ollama: pull a model such as nomic-embed-text first."),
     h("label", { class: "field" }, "Summaries", h("span", {}, summaries, " Also write a short summary of each bookmark (extra AI cost; off by default). Shown in the detail panel and searchable.")),
     h("div", { class: "modal-actions" },
       h("button", { class: "btn primary", type: "button", onclick: async () => {

@@ -19,7 +19,7 @@ from ..deps import COOKIE_NAME, ui_admin, ui_user, ui_user_allow_change
 from ..models import Board, BoardShare, Bookmark, Collection, Feed, Highlight, Meta, Token, Usage, User
 from ..schemas import ChangePasswordIn, LoginIn, SyncIn
 from ..security import SESSION_TTL, hash_password, hash_token, new_token, sign_session, verify_password
-from ..services import ai, archive, feeds, fetcher, files, rules, shares
+from ..services import ai, archive, feeds, fetcher, files, rules, semantic, shares
 from ..services import sync as sync_service
 from ..services.search import index_bookmark, search_bookmarks, unindex_bookmark
 from ..services.sync import next_rev
@@ -301,6 +301,8 @@ class AISettingsIn(BaseModel):
     language: str = Field(default="english", min_length=2, max_length=40)
     timeout: int = Field(default=30, ge=5, le=300)
     summaries: bool = False
+    embed_provider: Literal["none", "openai", "local"] = "none"
+    embed_model: str = Field(default="", max_length=120)
 
 
 @router.get("/ai-settings")
@@ -334,7 +336,7 @@ def test_ai(_: User = Depends(ui_admin), db: Session = Depends(get_db)):
 @router.get("/ai-status")
 def ai_status(user: User = Depends(ui_user), db: Session = Depends(get_db)):
     cfg = ai.load_config(db)
-    return {"enabled": ai.is_enabled(cfg), "provider": cfg["provider"], "auto_tag": bool((user.settings or {}).get("ai_auto_tag")), "summaries": bool(cfg["summaries"])}
+    return {"enabled": ai.is_enabled(cfg), "provider": cfg["provider"], "auto_tag": bool((user.settings or {}).get("ai_auto_tag")), "summaries": bool(cfg["summaries"]), "semantic": ai.embed_enabled(cfg)}
 
 
 @router.put("/ai-auto-tag")
@@ -803,3 +805,53 @@ def leave_board(bid: str, user: User = Depends(ui_user), db: Session = Depends(g
     shares.bump_epoch(db, {user.id})
     db.commit()
     return {"ok": True}
+
+
+# --- semantic search ---------------------------------------------------------------
+
+def _hit(bm: Bookmark, score: float) -> dict:
+    return {"id": bm.id, "score": round(score, 3)}
+
+
+@router.get("/semantic")
+def semantic_search(q: str = Query(min_length=1, max_length=500), user: User = Depends(ui_user), db: Session = Depends(get_db)):
+    cfg = ai.load_config(db)
+    if not ai.embed_enabled(cfg):
+        raise HTTPException(409, "embeddings_not_configured")
+    now = time.time()
+    recent = [t for t in _TAGS.get(user.id, []) if now - t < 60]
+    if len(recent) >= 60:
+        raise HTTPException(429, "too_many_requests")
+    _TAGS[user.id] = recent + [now]
+    try:
+        return {"hits": [_hit(b, s) for b, s in semantic.search(db, user, cfg, q)]}
+    except ai.AIError as e:
+        raise HTTPException(502, str(e)) from None
+
+
+@router.get("/bookmarks/{bid}/related")
+def related_bookmarks(bid: str, user: User = Depends(ui_user), db: Session = Depends(get_db)):
+    cfg = ai.load_config(db)
+    if not ai.embed_enabled(cfg) or not shares.can_view(db, user, db.get(Bookmark, bid)):
+        return {"hits": []}
+    return {"hits": [_hit(b, s) for b, s in semantic.related(db, user, cfg, bid)]}
+
+
+@router.get("/semantic/status")
+def semantic_status(user: User = Depends(ui_user), db: Session = Depends(get_db)):
+    return semantic.status(db, user, ai.load_config(db))
+
+
+@router.post("/semantic/index")
+def semantic_index(user: User = Depends(ui_user), db: Session = Depends(get_db)):
+    """Embeds up to one batch of your bookmarks that are not indexed yet; the web app calls it until `pending` is 0."""
+    cfg = ai.load_config(db)
+    if not ai.embed_enabled(cfg):
+        raise HTTPException(409, "embeddings_not_configured")
+    todo = semantic.pending(db, user, cfg)
+    try:
+        done = semantic.embed_bookmarks(db, cfg, todo[: semantic.BATCH * 2])
+    except ai.AIError as e:
+        db.rollback()
+        return {"ok": False, "error": str(e), "pending": len(todo)}
+    return {"ok": True, "done": done, "pending": max(len(todo) - done, 0)}

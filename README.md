@@ -21,6 +21,8 @@ Self-hosted bookmark manager: an Edge (Chromium, Manifest V3) extension plus a s
 - Usage tracking per user (`open count`, `last opened`) is recorded from day one; the dashboard follows in phase 2.
 - One-time import of the Edge bookmarks.
 
+**Semantic search:** an admin sets an embeddings provider (OpenAI or a local server such as Ollama) in Settings; then Spotlight has a *Semantic* mode and the detail panel shows related bookmarks. Index your bookmarks once with *Settings > Semantic search > Update index*.
+
 **Shared collections:** share a collection with other users of your server (viewer or editor) from its edit dialog.
 
 **Feeds and rules:** follow RSS/Atom feeds (Settings > RSS feeds); new items become unread bookmarks. Rules (Settings > Rules) tag, sort or star new bookmarks automatically, for example "website is github.com: tag `code`". `SBM_FEED_INTERVAL_MIN` sets how often feeds are checked (default 30, 0 = off).

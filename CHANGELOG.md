@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0 (unreleased)
+
+Phase B4: semantic search and related bookmarks.
+
+- Admin (Settings > AI provider): choose an **embeddings provider**, OpenAI (default model `text-embedding-3-small`) or a local OpenAI-compatible server such as Ollama (`nomic-embed-text` etc.). Claude has no embeddings API, so this is separate from the tagging provider.
+- Spotlight (Ctrl/Cmd+K) gets a working **Semantic** mode that finds bookmarks by meaning, with a similarity percentage. The detail panel shows **Related** bookmarks.
+- Settings > Semantic search indexes your bookmarks in batches (*Update index*); new bookmarks are indexed automatically for users with automatic AI on. Vectors live in SQLite (`embeddings` table, compared in Python: meant for libraries of up to some ten thousand bookmarks) and become stale when the text or the model changes.
+- `GET /ui/semantic?q=`, `GET /ui/bookmarks/{id}/related`, `GET /ui/semantic/status`, `POST /ui/semantic/index`.
+
 ## 0.8.0 (unreleased)
 
 Phase C4a: shared collections.

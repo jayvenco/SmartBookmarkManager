@@ -228,3 +228,4 @@ dialog.modal:has(.reader) { width: min(860px, 96vw); }
 .feed-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); }
 .feed-add { display: grid; gap: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
 .row3 { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 8px; }
+.related-link { display: block; padding: 3px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

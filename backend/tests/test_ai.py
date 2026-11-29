@@ -191,7 +191,7 @@ def test_auto_tag_only_for_opted_in_users_and_untagged_bookmarks(client, admin, 
     assert pull(client, admin)["bm-00000001"]["ai_tags"] == []
     # opt in
     assert client.put("/ui/ai-auto-tag", headers=H, json={"enabled": True}).json() == {"auto_tag": True}
-    assert client.get("/ui/ai-status").json() == {"enabled": True, "provider": "claude", "auto_tag": True, "summaries": False}
+    assert client.get("/ui/ai-status").json() == {"enabled": True, "provider": "claude", "auto_tag": True, "summaries": False, "semantic": False}
     push(client, admin, bookmarks=[bm("bm-00000002", url="https://b.test"), bm("bm-00000003", url="https://c.test", tags=["own"])])
     got = pull(client, admin)
     assert got["bm-00000002"]["ai_tags"] == ["python", "tutorial"]

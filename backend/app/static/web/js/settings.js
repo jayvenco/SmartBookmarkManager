@@ -1,4 +1,4 @@
-import { ai, setAutoTag } from "./ai.js";
+import { ai, buildIndex, semError, semanticStatus, setAutoTag } from "./ai.js";
 import { openFeeds } from "./feeds.js";
 import { openRules } from "./rules.js";
 import { prefs, setAutoArchive } from "./archive.js";
@@ -21,6 +21,22 @@ export function applyTheme(id) {
   try { localStorage.setItem("sbm.theme", id); } catch (_) {}
 }
 
+function semanticBox() {
+  const info = h("span", { class: "muted" }, "Checking…");
+  const go = h("button", { class: "btn sm", type: "button" }, "Update index");
+  const refresh = async () => {
+    try { const s = await semanticStatus(); info.textContent = s.pending ? `${s.total - s.pending} of ${s.total} bookmarks indexed.` : `All ${s.total} bookmarks are indexed.`; go.disabled = !s.pending; } catch (_) { info.textContent = "Could not read the index status."; }
+  };
+  go.addEventListener("click", async () => {
+    go.disabled = true;
+    const err = await buildIndex((pending) => { info.textContent = `Indexing… ${pending} left`; });
+    info.textContent = err ? `Stopped: ${semError(err)}.` : "";
+    await refresh();
+  });
+  refresh();
+  return h("div", { class: "field" }, "Semantic search", h("div", { class: "note" }, "Bookmark text (title, notes, summary, saved page text) is sent to the embedding provider you set up. New bookmarks are indexed automatically when you turned on automatic AI below."), h("div", {}, info, " ", go));
+}
+
 export async function openSettings({ onLogout }) {
   const adminForm = state.user.role === "admin" ? await aiProviderForm().catch(() => null) : null;
   return openModal((close) => {
@@ -39,6 +55,7 @@ export async function openSettings({ onLogout }) {
           const box = h("input", { type: "checkbox", checked: prefs.autoArchive, onchange: async () => { try { await setAutoArchive(box.checked); } catch (_) { box.checked = !box.checked; } } });
           return h("span", {}, box, " Save a readable copy of every new link on the server (public pages only)");
         })()),
+      ai.semantic ? semanticBox() : null,
       ai.enabled
         ? h("label", { class: "field" }, "AI",
             (() => {
