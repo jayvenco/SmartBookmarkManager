@@ -28,7 +28,7 @@ def index_bookmark(db: Session, b: Bookmark) -> None:
             "description": b.description,
             "notes": b.notes,
             "tags": " ".join(b.tags or []),
-            "content": b.content_text,
+            "content": (b.content_text or "") + " " + (b.summary or ""),
         },
     )
 

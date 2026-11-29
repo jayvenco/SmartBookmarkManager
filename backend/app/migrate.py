@@ -7,6 +7,7 @@ ADDED_COLUMNS = {
         ("image", "TEXT NOT NULL DEFAULT ''"),
         ("boards", "JSON NOT NULL DEFAULT '[]'"),
         ("ai_tags", "JSON NOT NULL DEFAULT '[]'"),
+        ("summary", "TEXT NOT NULL DEFAULT ''"),
     ],
 }
 

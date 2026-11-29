@@ -290,6 +290,7 @@ class AISettingsIn(BaseModel):
     max_chars: int = Field(default=6000, ge=500, le=30000)
     language: str = Field(default="english", min_length=2, max_length=40)
     timeout: int = Field(default=30, ge=5, le=300)
+    summaries: bool = False
 
 
 @router.get("/ai-settings")
@@ -300,6 +301,7 @@ def get_ai_settings(_: User = Depends(ui_admin), db: Session = Depends(get_db)):
 @router.put("/ai-settings")
 def put_ai_settings(body: AISettingsIn, _: User = Depends(ui_admin), db: Session = Depends(get_db)):
     values = body.model_dump(exclude={"claude_key", "openai_key", "local_key"})
+    values["summaries"] = int(body.summaries)
     if values["local_url"] and not ai.valid_local_url(values["local_url"]):
         raise HTTPException(422, "invalid_local_url")
     for key in ("claude_key", "openai_key", "local_key"):
@@ -322,7 +324,7 @@ def test_ai(_: User = Depends(ui_admin), db: Session = Depends(get_db)):
 @router.get("/ai-status")
 def ai_status(user: User = Depends(ui_user), db: Session = Depends(get_db)):
     cfg = ai.load_config(db)
-    return {"enabled": ai.is_enabled(cfg), "provider": cfg["provider"], "auto_tag": bool((user.settings or {}).get("ai_auto_tag"))}
+    return {"enabled": ai.is_enabled(cfg), "provider": cfg["provider"], "auto_tag": bool((user.settings or {}).get("ai_auto_tag")), "summaries": bool(cfg["summaries"])}
 
 
 @router.put("/ai-auto-tag")
@@ -358,6 +360,41 @@ def ai_tag(body: AITagIn, user: User = Depends(ui_user), db: Session = Depends(g
             continue
         try:
             results.append({"id": bid, "ok": True, "ai_tags": ai.tag_bookmark(db, bm, cfg)})
+        except ai.AIError as e:
+            db.rollback()
+            results.append({"id": bid, "ok": False, "error": str(e)})
+    return {"results": results}
+
+
+class AISummarizeIn(BaseModel):
+    ids: list[str] = Field(min_length=1, max_length=5)
+    clear: bool = False
+
+
+@router.post("/ai/summarize")
+def ai_summarize(body: AISummarizeIn, user: User = Depends(ui_user), db: Session = Depends(get_db)):
+    """Write (or with `clear` remove) the AI summary of bookmarks you may edit."""
+    cfg = ai.load_config(db)
+    if not body.clear and not ai.is_enabled(cfg):
+        raise HTTPException(409, "ai_not_configured")
+    now = time.time()
+    recent = [t for t in _TAGS.get(user.id, []) if now - t < 60]
+    if not body.clear and len(recent) + len(body.ids) > 30:
+        raise HTTPException(429, "too_many_requests")
+    if not body.clear:
+        _TAGS[user.id] = recent + [now] * len(body.ids)
+    results = []
+    for bid in body.ids:
+        bm = db.get(Bookmark, bid)
+        if bm is None or bm.deleted or not (bm.owner_id == user.id or (bm.scope == "global" and user.role == "admin")):
+            results.append({"id": bid, "ok": False, "error": "not_found"})
+            continue
+        try:
+            if body.clear:
+                ai.clear_summary(db, bm)
+                results.append({"id": bid, "ok": True, "summary": ""})
+            else:
+                results.append({"id": bid, "ok": True, "summary": ai.summarize_bookmark(db, bm, cfg)})
         except ai.AIError as e:
             db.rollback()
             results.append({"id": bid, "ok": False, "error": str(e)})

@@ -58,6 +58,6 @@ Cookie-only: `GET /ui/extension.zip` downloads the browser extension (used by th
 
 `GET /ui/search?q=` returns `{ids}` of full-text matches (title, url, notes, tags, page text, summary) visible to the user. `GET/PUT /ui/smart-lists` read and replace the user's saved searches (`{lists: [{id, name, query}]}`, max 50). The filter language itself is evaluated in the web app, see the `?` help there.
 
-## AI tagging (cookie-only, web UI)
+## AI tagging and summaries (cookie-only, web UI)
 
-`GET/PUT /ui/ai-settings` (admin; keys are write-only: omit to keep, `""` to remove), `POST /ui/ai-test` (admin), `GET /ui/ai-status`, `PUT /ui/ai-auto-tag` `{enabled}`, `POST /ui/ai/tag` `{ids: [up to 5]}` returns `{results: [{id, ok, ai_tags | error}]}`. Providers: `claude` (Anthropic Messages API), `openai` (OpenAI chat completions, key + model) or `local` (any OpenAI-compatible `/chat/completions` endpoint such as Ollama). Automatic tagging also runs after pushes through `/api/v1/sync` (extension) for users who enabled `ai_auto_tag`.
+`GET/PUT /ui/ai-settings` (admin; keys are write-only: omit to keep, `""` to remove), `POST /ui/ai-test` (admin), `GET /ui/ai-status`, `PUT /ui/ai-auto-tag` `{enabled}`, `POST /ui/ai/summarize` `{ids, clear?}` (needs the admin switch `summaries`; `summary` is read-only in sync), `POST /ui/ai/tag` `{ids: [up to 5]}` returns `{results: [{id, ok, ai_tags | error}]}`. Providers: `claude` (Anthropic Messages API), `openai` (OpenAI chat completions, key + model) or `local` (any OpenAI-compatible `/chat/completions` endpoint such as Ollama). Automatic tagging also runs after pushes through `/api/v1/sync` (extension) for users who enabled `ai_auto_tag`.

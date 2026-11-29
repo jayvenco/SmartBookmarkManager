@@ -9,6 +9,12 @@ Phase B2: search language and smart lists.
 - Smart lists: save any search to the sidebar; it always shows what matches now, with a live count. Stored per user (`GET/PUT /ui/smart-lists`).
 - `PUT /api/v1/settings` no longer drops web-only settings such as smart lists.
 
+Phase B3: AI summaries.
+
+- Optional (off by default, admin switch in Settings > AI provider): a 2 to 3 sentence summary per bookmark, shown in the detail panel (*Summarise with AI*, *Remove*) and searchable. New bookmarks get one automatically for users with automatic AI on.
+- Summaries are server-managed: syncing clients cannot overwrite them. `bookmark.summary` is returned by sync; `POST /ui/ai/summarize`.
+- Auto-AI now also runs for new bookmarks that already have tags (they only get a summary, never new tags).
+
 ## 0.3.0 (unreleased)
 
 Phase B1: AI tagging.

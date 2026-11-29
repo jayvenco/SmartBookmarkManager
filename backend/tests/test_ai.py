@@ -191,7 +191,7 @@ def test_auto_tag_only_for_opted_in_users_and_untagged_bookmarks(client, admin, 
     assert pull(client, admin)["bm-00000001"]["ai_tags"] == []
     # opt in
     assert client.put("/ui/ai-auto-tag", headers=H, json={"enabled": True}).json() == {"auto_tag": True}
-    assert client.get("/ui/ai-status").json() == {"enabled": True, "provider": "claude", "auto_tag": True}
+    assert client.get("/ui/ai-status").json() == {"enabled": True, "provider": "claude", "auto_tag": True, "summaries": False}
     push(client, admin, bookmarks=[bm("bm-00000002", url="https://b.test"), bm("bm-00000003", url="https://c.test", tags=["own"])])
     got = pull(client, admin)
     assert got["bm-00000002"]["ai_tags"] == ["python", "tutorial"]
@@ -287,3 +287,34 @@ def test_openai_settings_roundtrip_hides_key(client, admin):
     body = configure(client, provider="openai", openai_model="gpt-4o", openai_key="sk-secret")
     assert body["provider"] == "openai" and body["openai_key_set"] and body["enabled"]
     assert "sk-secret" not in client.get("/ui/ai-settings").text
+
+
+# ---------- summaries (phase B3) ----------
+
+def test_summaries_are_off_by_default_and_manual_summarise_works(client, admin, fake_model, monkeypatch):
+    cookie_login(client)
+    configure(client)
+    push(client, admin, bookmarks=[bm("bm-00000001", url="https://a.test")])
+    monkeypatch.setattr(ai, "complete", lambda cfg, system, user, max_tokens=300: "Summary: A short page about quokkas.\n")
+    r = client.post("/ui/ai/summarize", headers=H, json={"ids": ["bm-00000001"]}).json()
+    assert r["results"][0] == {"id": "bm-00000001", "ok": True, "summary": "A short page about quokkas."}
+    assert pull(client, admin)["bm-00000001"]["summary"] == "A short page about quokkas."
+    assert client.get("/ui/search", params={"q": "quokkas"}).json()["ids"] == ["bm-00000001"]  # searchable
+    # clients cannot overwrite it through sync
+    push(client, admin, bookmarks=[bm("bm-00000001", title="x", updated_at=9000)])
+    assert pull(client, admin)["bm-00000001"]["summary"] == "A short page about quokkas."
+    assert client.post("/ui/ai/summarize", headers=H, json={"ids": ["bm-00000001"], "clear": True}).json()["results"][0]["summary"] == ""
+    assert client.get("/ui/search", params={"q": "quokkas"}).json()["ids"] == []
+
+
+def test_auto_summary_only_when_enabled(client, admin, fake_model, monkeypatch):
+    cookie_login(client)
+    configure(client)
+    client.put("/ui/ai-auto-tag", headers=H, json={"enabled": True})
+    monkeypatch.setattr(ai, "summarize_bookmark", lambda db, bm_, cfg: setattr(bm_, "summary", "auto") or db.commit() or "auto")
+    push(client, admin, bookmarks=[bm("bm-00000001", url="https://a.test")])
+    assert pull(client, admin)["bm-00000001"]["summary"] == ""
+    configure(client, summaries=True)
+    assert client.get("/ui/ai-status").json()["summaries"] is True
+    push(client, admin, bookmarks=[bm("bm-00000002", url="https://b.test")])
+    assert pull(client, admin)["bm-00000002"]["summary"] == "auto"

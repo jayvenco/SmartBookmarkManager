@@ -3,12 +3,12 @@ import { api } from "./api.js";
 import { pull, state } from "./state.js";
 import { toast } from "./utils.js";
 
-export const ai = { enabled: false, autoTag: false, provider: "none" };
+export const ai = { enabled: false, autoTag: false, provider: "none", summaries: false };
 
 export async function loadAi() {
   try {
     const s = await api("GET", "/ai-status");
-    Object.assign(ai, { enabled: s.enabled, autoTag: s.auto_tag, provider: s.provider });
+    Object.assign(ai, { enabled: s.enabled, autoTag: s.auto_tag, provider: s.provider, summaries: !!s.summaries });
   } catch (_) {
     ai.enabled = false;
   }
@@ -47,6 +47,22 @@ export async function tagBookmarks(ids, onProgress = () => {}) {
   if (failed) toast(`AI tagging: ${explain(failed)}.`, "error");
   else toast(ids.length === 1 ? "Tags updated" : `${ids.length} bookmarks tagged`);
   return !failed;
+}
+
+/** Writes (or with clear=true removes) the AI summary of one bookmark. */
+export async function summarizeBookmark(id, clear = false) {
+  await pull();
+  let error = null;
+  try {
+    const { results } = await api("POST", "/ai/summarize", { ids: [id], clear });
+    if (!results[0].ok) error = results[0].error;
+  } catch (e) {
+    error = e.detail || "request_failed";
+  }
+  await pull();
+  if (error) toast(`AI summary: ${explain(error)}.`, "error");
+  else toast(clear ? "Summary removed" : "Summary written");
+  return !error;
 }
 
 export const hasUnknown = (ids) => ids.some((id) => !state.bookmarks.has(id));

@@ -1,5 +1,5 @@
 // Right column: everything about the selected bookmark.
-import { ai, tagBookmarks } from "./ai.js";
+import { ai, summarizeBookmark, tagBookmarks } from "./ai.js";
 import { api } from "./api.js";
 import { favTile, openBookmark, tagChip } from "./bm.js";
 import { bookmarkDialog, confirmBox, moveDialog } from "./dialogs.js";
@@ -47,6 +47,12 @@ export function renderDetail(root) {
     aiBtn.replaceChildren(icon("refresh", 13), (b.ai_tags || []).length ? "Re-tag with AI" : "Tag with AI");
   } }, icon("refresh", 13), (b.ai_tags || []).length ? "Re-tag with AI" : "Tag with AI") : null;
 
+  const sumBtn = ai.enabled && editable && (ai.summaries || b.summary) ? h("button", { class: "btn sm", type: "button", onclick: async () => {
+    sumBtn.disabled = true;
+    sumBtn.textContent = "Summarising…";
+    await summarizeBookmark(b.id);
+  } }, icon("refresh", 13), b.summary ? "Re-summarise" : "Summarise with AI") : null;
+
   setChildren(root,
     h("div", { class: "detail-head" },
       favTile(b, true),
@@ -67,6 +73,10 @@ export function renderDetail(root) {
     h("div", { class: "detail-section" }, h("h4", {}, "Read status"), status),
     b.image ? h("div", { class: "detail-section" }, h("img", { class: "preview", src: b.image, alt: "", loading: "lazy", referrerpolicy: "no-referrer", onerror: (e) => e.target.remove() })) : null,
     b.description ? h("div", { class: "detail-section" }, h("h4", {}, "Description"), h("div", {}, b.description)) : null,
+    b.summary || sumBtn ? h("div", { class: "detail-section" }, h("h4", {}, "Summary"),
+      b.summary ? h("div", { class: "summary-text" }, b.summary) : h("span", { class: "muted" }, "No summary yet"),
+      h("div", { class: "detail-acts" }, sumBtn,
+        b.summary && editable ? h("button", { class: "btn sm", type: "button", onclick: () => summarizeBookmark(b.id, true) }, "Remove") : null)) : null,
     h("div", { class: "detail-section" }, h("h4", {}, "Tags"),
       (b.tags || []).length ? h("div", { class: "card-tags" }, b.tags.map((t) => tagChip(t, () => toggleTag(t), view.tags.has(t), (b.ai_tags || []).includes(t)))) : h("span", { class: "muted" }, "No tags"),
       aiBtn),

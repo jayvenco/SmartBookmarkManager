@@ -89,6 +89,7 @@ def serialize_bookmark(b: Bookmark) -> dict:
         "pinned": bool(b.pinned),
         "boards": b.boards or [],
         "ai_tags": b.ai_tags or [],
+        "summary": b.summary or "",
         "created_at": b.created_at,
         "updated_at": b.updated_at,
         "deleted": b.deleted,
@@ -126,7 +127,7 @@ def serialize_board(b: Board) -> dict:
 
 
 def sync(db: Session, user: User, payload: SyncIn, created: list | None = None) -> dict:
-    """`created`, when given, receives the ids of new bookmarks that arrived without tags."""
+    """`created`, when given, receives the ids of new bookmarks (the AI decides what each one still needs)."""
     rejected: list[dict] = []
     touched = {"bookmark": set(), "collection": set(), "board": set(), "usage": set()}
     rev = None
@@ -152,7 +153,7 @@ def sync(db: Session, user: User, payload: SyncIn, created: list | None = None) 
             elif status == "ok" and kind == "bookmark":
                 if "tags" in inc.model_fields_set:  # AI tags the user removed are no longer AI tags
                     row.ai_tags = [t for t in (row.ai_tags or []) if t in (row.tags or [])]
-                if created is not None and is_new and not inc.deleted and not inc.tags:
+                if created is not None and is_new and not inc.deleted:
                     created.append(inc.id)
                 db.flush()
                 index_bookmark(db, row)
