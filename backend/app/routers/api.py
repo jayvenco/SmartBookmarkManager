@@ -86,9 +86,9 @@ def get_settings(user: User = Depends(api_user)):
 
 @router.put("/settings")
 def put_settings(body: UserSettings, user: User = Depends(api_user), db: Session = Depends(get_db)):
-    user.settings = body.model_dump()
+    user.settings = {**(user.settings or {}), **body.model_dump()}  # keeps web-only keys such as smart_lists
     db.commit()
-    return user.settings
+    return UserSettings(**user.settings).model_dump()
 
 
 @router.get("/sync")

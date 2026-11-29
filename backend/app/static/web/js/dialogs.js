@@ -1,5 +1,7 @@
 import { api } from "./api.js";
 import { chipInput } from "./chips.js";
+import { HELP } from "./query.js";
+import { newSmartId, saveSmart, smart } from "./smartlists.js";
 import {
   addToBoard, canEdit, categoryAndDescendants, categoryTree, findByUrl, removeBookmarks, removeBoard,
   removeCategory, saveBoard, saveBookmark, saveCategory, state, updateBookmarks,
@@ -226,6 +228,42 @@ export function boardDialog({ existing = null, ids = [] } = {}) {
     setTimeout(() => name.focus(), 30);
     return form;
   });
+}
+
+// ---------- smart lists (saved searches) ----------
+export function smartDialog({ existing = null, query = "" } = {}) {
+  return openModal((close) => {
+    const name = h("input", { value: existing?.name || "", required: true, maxlength: "60", placeholder: "e.g. Unread Python tutorials" });
+    const q = h("input", { value: existing?.query || query, required: true, maxlength: "300", placeholder: "tag:python is:unread after:30d" });
+    const form = h("form", { class: "modal-body", onsubmit: async (e) => {
+      e.preventDefault();
+      const item = { id: existing?.id || newSmartId(), name: name.value.trim(), query: q.value.trim() };
+      if (!item.name || !item.query) return;
+      await saveSmart(existing ? smart.lists.map((l) => (l.id === existing.id ? item : l)) : [...smart.lists, item]);
+      close(item);
+    } },
+      h("h3", {}, existing ? "Edit smart list" : "New smart list"),
+      h("div", { class: "muted" }, "A smart list is a saved search. It always shows the bookmarks that match right now."),
+      field("Name", name), field("Search", q),
+      h("div", { class: "modal-actions" },
+        existing ? h("button", { class: "btn danger", type: "button", onclick: async () => {
+          if (await confirmBox("Delete smart list", "Only the saved search is removed, never the bookmarks.")) { await saveSmart(smart.lists.filter((l) => l.id !== existing.id)); close(null); }
+        } }, "Delete") : null,
+        h("button", { class: "btn", type: "button", onclick: () => searchHelp() }, "Search help"),
+        h("span", { class: "spacer" }),
+        h("button", { class: "btn", type: "button", onclick: () => close() }, "Cancel"),
+        h("button", { class: "btn primary", type: "submit" }, "Save")));
+    setTimeout(() => name.focus(), 30);
+    return form;
+  });
+}
+
+export function searchHelp() {
+  return openModal((close) => h("div", { class: "modal-body" },
+    h("h3", {}, "Search"),
+    h("div", { class: "muted" }, "Combine words and filters. Words search title, URL, notes, tags and the saved page text."),
+    h("div", { class: "help-grid" }, HELP.map(([code, text]) => [h("code", {}, code), h("span", {}, text)])),
+    h("div", { class: "modal-actions" }, h("span", { class: "spacer" }), h("button", { class: "btn primary", type: "button", onclick: () => close() }, "Close"))));
 }
 
 // ---------- move ----------

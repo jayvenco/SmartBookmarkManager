@@ -1,9 +1,15 @@
 // View state (what the user is looking at) and the filter/sort logic.
 import { categoryAndDescendants, state, usageOf, emit, on } from "./state.js";
+import { api } from "./api.js";
+import { matches, parseQuery } from "./query.js";
+import { smart, smartById } from "./smartlists.js";
 import { saveStore, store } from "./utils.js";
 
+export { matchesQuery } from "./query.js";
+
 export const view = {
-  mode: "all", // all | starred | recent | unread | archived | global | category | board
+  mode: "all", // all | starred | recent | unread | archived | global | category | board | smart
+  smart: null, // smart list id
   category: null,
   board: null,
   tags: new Set(),
@@ -21,10 +27,11 @@ export const view = {
 };
 
 export function setView(patch) {
-  const filterChanged = ["mode", "category", "board", "q", "status", "sort"].some((k) => k in patch && patch[k] !== view[k]);
+  const filterChanged = ["mode", "category", "board", "smart", "q", "status", "sort"].some((k) => k in patch && patch[k] !== view[k]);
   Object.assign(view, patch);
   if (filterChanged) view.limit = 120;
   for (const k of ["sort", "layout", "sidebar", "detail"]) if (k in patch) saveStore(k, view[k]);
+  refreshContentHits();
   emit("view");
 }
 
@@ -44,8 +51,11 @@ export function resetFilters() {
 
 const DAY = 86400000;
 
+const ctx = { smart: null };
+
 function inView(b) {
   switch (view.mode) {
+    case "smart": return !ctx.smart || (matches(b, ctx.smart.parsed, ctx.smart.hits) && (b.status !== "archived" || ctx.smart.parsed.mentionsArchived));
     case "starred": return b.starred && b.status !== "archived";
     case "recent": return Date.now() - b.created_at < 7 * DAY && b.status !== "archived";
     case "unread": return b.status === "unread";
@@ -57,12 +67,31 @@ function inView(b) {
   }
 }
 
-export function matchesQuery(b, q) {
-  const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!terms.length) return true;
-  const cat = state.categories.get(b.collection_id)?.name || "";
-  const hay = `${b.title} ${b.url} ${b.description} ${b.notes} ${(b.tags || []).join(" ")} ${cat}`.toLowerCase();
-  return terms.every((t) => hay.includes(t));
+// Full-text hits from the server (page text, summaries) per free-text part of a query, cached for 30 s.
+const contentCache = new Map(); // text -> { at, ids:Set }
+const pending = new Set();
+let ftsTimer = null;
+
+function textsOf(parsed) { return parsed.text.filter((t) => t.length >= 3); }
+
+function contentHits(parsed) {
+  return parsed.text.map((t) => contentCache.get(t)?.ids);
+}
+
+export function refreshContentHits() {
+  clearTimeout(ftsTimer);
+  ftsTimer = setTimeout(async () => {
+    const sl = view.mode === "smart" ? smartById(view.smart) : null;
+    const wanted = [...textsOf(parseQuery(view.q)), ...(sl ? textsOf(parseQuery(sl.query)) : [])];
+    const missing = wanted.filter((t) => !pending.has(t) && !(contentCache.get(t) && Date.now() - contentCache.get(t).at < 30000));
+    if (!missing.length) return;
+    missing.forEach((t) => pending.add(t));
+    await Promise.all(missing.map(async (t) => {
+      try { contentCache.set(t, { at: Date.now(), ids: new Set((await api("GET", "/search?q=" + encodeURIComponent(t))).ids) }); } catch (_) { /* local matching still works */ }
+      pending.delete(t);
+    }));
+    emit("view");
+  }, 250);
 }
 
 const SORTS = {
@@ -76,13 +105,18 @@ export const SORT_LABELS = { recent: "Recently added", updated: "Recently update
 
 export function visibleBookmarks() {
   const rows = [];
+  const parsed = parseQuery(view.q);
+  const hits = contentHits(parsed);
+  const sl = view.mode === "smart" ? smartById(view.smart) : null;
+  ctx.smart = sl ? { parsed: parseQuery(sl.query) } : null;
+  if (ctx.smart) ctx.smart.hits = contentHits(ctx.smart.parsed);
   for (const b of state.bookmarks.values()) {
     if (view.status) {
       if (b.status !== view.status || !inViewIgnoringStatus(b)) continue;
     } else if (!inView(b)) continue;
     let ok = true;
     for (const t of view.tags) if (!(b.tags || []).includes(t)) { ok = false; break; }
-    if (ok && matchesQuery(b, view.q)) rows.push(b);
+    if (ok && matches(b, parsed, hits)) rows.push(b);
   }
   rows.sort(SORTS[view.sort] || SORTS.recent);
   // Pinned first, keeping the chosen order inside each group.
@@ -92,6 +126,7 @@ export function visibleBookmarks() {
 // With an explicit status filter the "hide archived" part of a view must not apply.
 function inViewIgnoringStatus(b) {
   switch (view.mode) {
+    case "smart": return !ctx.smart || matches(b, ctx.smart.parsed, ctx.smart.hits);
     case "starred": return b.starred;
     case "recent": return Date.now() - b.created_at < 7 * DAY;
     case "unread": case "archived": return true;
@@ -103,7 +138,8 @@ function inViewIgnoringStatus(b) {
 }
 
 export function counts() {
-  const c = { all: 0, starred: 0, recent: 0, unread: 0, archived: 0, global: 0, byCategory: new Map(), byBoard: new Map(), tags: new Map() };
+  const lists = smart.lists.map((l) => ({ id: l.id, parsed: parseQuery(l.query), n: 0 }));
+  const c = { bySmart: new Map(), all: 0, starred: 0, recent: 0, unread: 0, archived: 0, global: 0, byCategory: new Map(), byBoard: new Map(), tags: new Map() };
   const now = Date.now();
   for (const b of state.bookmarks.values()) {
     const archived = b.status === "archived";
@@ -116,9 +152,11 @@ export function counts() {
     }
     if (b.status === "unread") c.unread++;
     if (b.scope === "global") c.global++;
+    for (const l of lists) if (matches(b, l.parsed) && (!archived || l.parsed.mentionsArchived)) l.n++;
     for (const id of b.boards || []) c.byBoard.set(id, (c.byBoard.get(id) || 0) + 1);
     for (const t of b.tags || []) c.tags.set(t, (c.tags.get(t) || 0) + 1);
   }
+  for (const l of lists) c.bySmart.set(l.id, l.n);
   return c;
 }
 

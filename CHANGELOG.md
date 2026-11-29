@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 (unreleased)
+
+Phase B2: search language and smart lists.
+
+- Search box understands `tag:`, `-tag:`, `is:fav|unread|archived|pinned|ai|untagged|dead`, `has:notes|summary|tags`, `cat:`, `board:`, `domain:`, `url:`, `after:`/`before:` (dates or `7d`, `2w`, `3m`, `1y`), `"phrases"`, `-word` and `or`. A `?` button next to the box lists them.
+- Free words also search the saved page text on the server (`GET /ui/search`).
+- Smart lists: save any search to the sidebar; it always shows what matches now, with a live count. Stored per user (`GET/PUT /ui/smart-lists`).
+- `PUT /api/v1/settings` no longer drops web-only settings such as smart lists.
+
 ## 0.3.0 (unreleased)
 
 Phase B1: AI tagging.

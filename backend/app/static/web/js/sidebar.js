@@ -1,4 +1,5 @@
-import { boardDialog, categoryDialog } from "./dialogs.js";
+import { boardDialog, categoryDialog, smartDialog } from "./dialogs.js";
+import { smart } from "./smartlists.js";
 import { addToBoard, canEdit, categoryTree, state, updateBookmarks } from "./state.js";
 import { h, hueOf, icon, saveStore, setChildren, store } from "./utils.js";
 import { counts, setView, toggleTag, view } from "./view.js";
@@ -35,6 +36,11 @@ export function renderSidebar(root) {
     c.global ? navItem({ ico: "globe", label: "Global", count: c.global, active: m("global"), onclick: () => setView({ mode: "global" }) }) : null,
     navItem({ ico: "archive", label: "Archived", count: c.archived, active: m("archived"), onclick: () => setView({ mode: "archived" }) }),
   ];
+
+  const smartItems = smart.lists.map((l) => navItem({
+    ico: "search", label: l.name, count: c.bySmart.get(l.id) ?? 0, active: m("smart") && view.smart === l.id,
+    onclick: () => setView({ mode: "smart", smart: l.id }), onEdit: () => smartDialog({ existing: l }),
+  }));
 
   // Categories (tree), honouring collapsed branches.
   const cats = [];
@@ -76,6 +82,9 @@ export function renderSidebar(root) {
   setChildren(root,
     h("div", { class: "side-title" }, h("span", {}, "Library")),
     library,
+    h("div", { class: "side-title" }, h("span", {}, "Smart lists"),
+      h("button", { class: "icon-btn", type: "button", title: "New smart list", onclick: () => smartDialog() }, icon("plus", 14))),
+    smartItems.length ? smartItems : h("div", { class: "muted", style: { padding: "4px 8px", fontSize: "12px" } }, "Save a search to keep it here"),
     h("div", { class: "side-title" }, h("span", {}, "Categories"),
       h("button", { class: "icon-btn", type: "button", title: "New category", onclick: () => categoryDialog() }, icon("plus", 14))),
     cats.length ? cats : h("div", { class: "muted", style: { padding: "4px 8px", fontSize: "12px" } }, "No categories yet"),

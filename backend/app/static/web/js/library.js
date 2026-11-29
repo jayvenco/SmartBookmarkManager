@@ -1,7 +1,7 @@
 // Centre column: filter toolbar, bulk actions and the bookmark cards.
 import { ai, tagBookmarks } from "./ai.js";
 import { favTile, openBookmark, tagChip } from "./bm.js";
-import { bookmarkDialog, boardDialog, confirmBox, moveDialog } from "./dialogs.js";
+import { bookmarkDialog, boardDialog, confirmBox, moveDialog, searchHelp, smartDialog } from "./dialogs.js";
 import { openImporter } from "./importer.js";
 import { dnd } from "./sidebar.js";
 import { canEdit, removeBookmarks, removeFromBoard, saveBookmark, state, usageOf } from "./state.js";
@@ -12,7 +12,7 @@ let els = {};
 let shownIds = [];
 
 export function initLibrary(root) {
-  const filter = h("input", { placeholder: "Filter by title, URL, notes or tag…   ( / )", autocomplete: "off", oninput: (e) => setView({ q: e.target.value }) });
+  const filter = h("input", { placeholder: "Search or filter:  tag:python  is:fav  after:7d   ( / )", autocomplete: "off", oninput: (e) => setView({ q: e.target.value }) });
   const status = h("select", { onchange: (e) => setView({ status: e.target.value }) },
     h("option", { value: "" }, "All statuses"),
     ...["unread", "reading", "read", "archived", "dead"].map((s) => h("option", { value: s }, s === "dead" ? "Dead link" : s[0].toUpperCase() + s.slice(1))));
@@ -25,7 +25,7 @@ export function initLibrary(root) {
 
   root.replaceChildren(
     h("div", { class: "toolbar" },
-      h("div", { class: "filter" }, icon("search"), filter), status, sort,
+      h("div", { class: "filter" }, icon("search"), filter, h("button", { class: "icon-btn", type: "button", title: "Search help", onclick: searchHelp }, "?")), status, sort,
       h("div", { class: "seg" }, gridBtn, listBtn)),
     h("div", { class: "actions-row" },
       h("button", { class: "btn primary", type: "button", onclick: () => bookmarkDialog() }, icon("plus"), "New bookmark"),
@@ -59,6 +59,7 @@ export function renderLibrary() {
   const summary = h("div", { class: "summary" },
     h("span", {}, `${rows.length} bookmark${rows.length === 1 ? "" : "s"}`),
     [...view.tags].map((t) => h("span", {}, tagChip(t, () => toggleTag(t), true))),
+    view.q.trim() ? h("button", { class: "btn sm", type: "button", onclick: () => smartDialog({ query: view.q.trim() }) }, icon("plus", 12), "Save as smart list") : null,
     view.tags.size || view.status || view.q ? h("button", { class: "btn sm", type: "button", onclick: resetFilters }, icon("x", 12), "Clear filters") : null);
 
   const out = [summary];

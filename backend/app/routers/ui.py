@@ -6,7 +6,7 @@ from typing import Literal
 
 from pathlib import Path
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
@@ -19,7 +19,7 @@ from ..schemas import ChangePasswordIn, LoginIn, SyncIn
 from ..security import SESSION_TTL, hash_password, hash_token, new_token, sign_session, verify_password
 from ..services import ai, fetcher
 from ..services import sync as sync_service
-from ..services.search import unindex_bookmark
+from ..services.search import search_bookmarks, unindex_bookmark
 from ..services.sync import next_rev
 from .api import _fail, _throttle, user_info
 
@@ -362,3 +362,33 @@ def ai_tag(body: AITagIn, user: User = Depends(ui_user), db: Session = Depends(g
             db.rollback()
             results.append({"id": bid, "ok": False, "error": str(e)})
     return {"results": results}
+
+
+# --- search and smart lists (web app) ---------------------------------------
+
+@router.get("/search")
+def ui_search(q: str = Query(default="", max_length=300), user: User = Depends(ui_user), db: Session = Depends(get_db)):
+    """Full-text hits (title, url, notes, tags, page text, summary) as ids; the web app combines them with its local filters."""
+    return {"ids": [b.id for b in search_bookmarks(db, user, q, limit=1000)] if q.strip() else []}
+
+
+class SmartListIn(BaseModel):
+    id: str = Field(min_length=1, max_length=40, pattern=r"^[A-Za-z0-9_-]+$")
+    name: str = Field(min_length=1, max_length=60)
+    query: str = Field(min_length=1, max_length=300)
+
+
+class SmartListsIn(BaseModel):
+    lists: list[SmartListIn] = Field(max_length=50)
+
+
+@router.get("/smart-lists")
+def get_smart_lists(user: User = Depends(ui_user)):
+    return {"lists": (user.settings or {}).get("smart_lists", [])}
+
+
+@router.put("/smart-lists")
+def put_smart_lists(body: SmartListsIn, user: User = Depends(ui_user), db: Session = Depends(get_db)):
+    user.settings = {**(user.settings or {}), "smart_lists": [item.model_dump() for item in body.lists]}
+    db.commit()
+    return {"lists": user.settings["smart_lists"]}

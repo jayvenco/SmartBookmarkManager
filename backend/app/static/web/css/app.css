@@ -201,3 +201,7 @@ dialog.modal::backdrop { background: rgba(0, 0, 0, .55); backdrop-filter: blur(3
 }
 
 .grid-gap { display: grid; gap: 10px; }
+.help-grid { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; align-items: baseline; font-size: 13px; }
+.help-grid code { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 1px 6px; white-space: nowrap; }
+.toolbar .filter input { padding-right: 30px; }
+.toolbar .filter .icon-btn { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; }
