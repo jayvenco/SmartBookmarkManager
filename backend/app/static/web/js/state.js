@@ -46,6 +46,11 @@ function applyMap(map, records, dirtyMap) {
 }
 
 function applyPull(data) {
+  if (data.epoch !== undefined) {
+    const changed = state.epoch !== undefined && state.epoch !== data.epoch;
+    state.epoch = data.epoch;
+    if (changed) setTimeout(() => load().catch(() => {}), 0); // sharing changed: reload what we may see
+  }
   applyMap(state.bookmarks, data.bookmarks, dirty.bookmarks);
   applyMap(state.categories, data.collections, dirty.collections);
   applyMap(state.boards, data.boards || [], dirty.boards);
@@ -141,7 +146,13 @@ function setOnline(v) {
 // ---------- permissions ----------
 export function canEdit(record) {
   if (!record) return false;
-  return record.scope !== "global" || record.owner_id === state.user.id || state.user.role === "admin";
+  if (record.owner_id === undefined || record.owner_id === state.user.id) return true;
+  return record.scope === "global" && state.user.role === "admin"; // bookmarks of others are read-only
+}
+
+/** May the user put their own bookmarks into this collection? (owner, editor of a shared one, or admin for global) */
+export function canAddToBoard(board) {
+  return board.owner_id === state.user.id || board.my_role === "editor" || (board.scope === "global" && state.user.role === "admin");
 }
 
 const nextStamp = (prev) => Math.max(Date.now(), (prev?.updated_at || 0) + 1);

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.0 (unreleased)
+
+Phase C4a: shared collections.
+
+- Share one of your collections with other users by username (collection dialog > *Share with other users*): **viewers** see the bookmarks in it, **editors** can also put their own bookmarks into it. Everybody keeps ownership of their own bookmarks; others' bookmarks are read-only. Shared collections show as `Name (owner)` in the sidebar; use the edit icon to stop seeing one.
+- Archive copies, files, highlights (private per user) and search work for shared bookmarks. The browser extension does not see shared collections.
+- Removing access, removing a bookmark from a shared collection or deleting the collection makes the other users' web apps reload automatically (`epoch` in the sync pull).
+- Fix: the web app showed Edit/Move on bookmarks of other users; they are now read-only.
+
 ## 0.7.0 (unreleased)
 
 Phase C3: RSS feeds, rules and more importers.

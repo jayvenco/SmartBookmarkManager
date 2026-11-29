@@ -16,10 +16,10 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..deps import COOKIE_NAME, ui_admin, ui_user, ui_user_allow_change
-from ..models import Board, Bookmark, Collection, Feed, Highlight, Meta, Token, Usage, User
+from ..models import Board, BoardShare, Bookmark, Collection, Feed, Highlight, Meta, Token, Usage, User
 from ..schemas import ChangePasswordIn, LoginIn, SyncIn
 from ..security import SESSION_TTL, hash_password, hash_token, new_token, sign_session, verify_password
-from ..services import ai, archive, feeds, fetcher, files, rules
+from ..services import ai, archive, feeds, fetcher, files, rules, shares
 from ..services import sync as sync_service
 from ..services.search import index_bookmark, search_bookmarks, unindex_bookmark
 from ..services.sync import next_rev
@@ -257,6 +257,9 @@ def delete_user(user_id: int, admin: User = Depends(ui_admin), db: Session = Dep
     db.execute(delete(Usage).where(Usage.user_id == u.id))
     db.execute(delete(Highlight).where(Highlight.user_id == u.id))
     db.execute(delete(Feed).where(Feed.user_id == u.id))
+    db.execute(delete(BoardShare).where(BoardShare.user_id == u.id))
+    for owned in db.scalars(select(Board.id).where(Board.owner_id == u.id)):
+        shares.remove_all(db, owned)
     db.execute(delete(Token).where(Token.user_id == u.id))
     db.delete(u)
     db.commit()
@@ -413,7 +416,7 @@ def ai_summarize(body: AISummarizeIn, user: User = Depends(ui_user), db: Session
 @router.get("/search")
 def ui_search(q: str = Query(default="", max_length=300), user: User = Depends(ui_user), db: Session = Depends(get_db)):
     """Full-text hits (title, url, notes, tags, page text, summary) as ids; the web app combines them with its local filters."""
-    return {"ids": [b.id for b in search_bookmarks(db, user, q, limit=1000)] if q.strip() else []}
+    return {"ids": [b.id for b in search_bookmarks(db, user, q, limit=1000, shared=True)] if q.strip() else []}
 
 
 class SmartListIn(BaseModel):
@@ -482,7 +485,7 @@ async def upload_file(bid: str, request: Request, name: str = Query(default="", 
 def download_file(bid: str, user: User = Depends(ui_user), db: Session = Depends(get_db)):
     bm = db.get(Bookmark, bid)
     path = files.path_for(bid)
-    if bm is None or bm.deleted or not bm.file_name or path is None or not path.is_file() or not (bm.owner_id == user.id or bm.scope == "global"):
+    if not bm or not bm.file_name or path is None or not path.is_file() or not shares.can_view(db, user, bm):
         raise HTTPException(404, "not_found")
     headers = {"X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=3600"}
     if bm.file_mime.startswith("image/"):
@@ -505,8 +508,8 @@ def put_prefs(body: dict, user: User = Depends(ui_user), db: Session = Depends(g
     return get_prefs(user)
 
 
-def _readable(bm: Bookmark | None, user: User) -> bool:
-    return bm is not None and not bm.deleted and (bm.owner_id == user.id or bm.scope == "global")
+def _readable(bm: Bookmark | None, user: User, db: Session) -> bool:
+    return shares.can_view(db, user, bm)
 
 
 @router.post("/bookmarks/{bid}/archive")
@@ -530,7 +533,7 @@ def make_archive(bid: str, user: User = Depends(ui_user), db: Session = Depends(
 @router.get("/bookmarks/{bid}/archive")
 def read_archive(bid: str, user: User = Depends(ui_user), db: Session = Depends(get_db)):
     bm = db.get(Bookmark, bid)
-    data = archive.load_archive(bid) if _readable(bm, user) and bm.archived_at else None
+    data = archive.load_archive(bid) if _readable(bm, user, db) and bm.archived_at else None
     if data is None:
         raise HTTPException(404, "not_found")
     return data
@@ -560,7 +563,7 @@ def _hl(h: Highlight) -> dict:
 
 @router.get("/bookmarks/{bid}/highlights")
 def list_highlights(bid: str, user: User = Depends(ui_user), db: Session = Depends(get_db)):
-    if not _readable(db.get(Bookmark, bid), user):
+    if not _readable(db.get(Bookmark, bid), user, db):
         raise HTTPException(404, "not_found")
     rows = db.scalars(select(Highlight).where(Highlight.user_id == user.id, Highlight.bookmark_id == bid).order_by(Highlight.created_at))
     return {"highlights": [_hl(h) for h in rows]}
@@ -568,7 +571,7 @@ def list_highlights(bid: str, user: User = Depends(ui_user), db: Session = Depen
 
 @router.post("/bookmarks/{bid}/highlights")
 def add_highlight(bid: str, body: HighlightIn, user: User = Depends(ui_user), db: Session = Depends(get_db)):
-    if not _readable(db.get(Bookmark, bid), user):
+    if not _readable(db.get(Bookmark, bid), user, db):
         raise HTTPException(404, "not_found")
     count = db.scalar(select(func.count()).select_from(Highlight).where(Highlight.user_id == user.id, Highlight.bookmark_id == bid)) or 0
     if count >= 200:
@@ -746,5 +749,57 @@ def delete_feed(fid: str, user: User = Depends(ui_user), db: Session = Depends(g
     if feed is None or feed.user_id != user.id:
         raise HTTPException(404, "not_found")
     db.delete(feed)
+    db.commit()
+    return {"ok": True}
+
+
+# --- sharing collections ---------------------------------------------------------
+
+class ShareIn(BaseModel):
+    username: str = Field(min_length=1, max_length=64)
+    role: Literal["viewer", "editor"] = "viewer"
+
+
+class SharesIn(BaseModel):
+    shares: list[ShareIn] = Field(max_length=shares.MAX_SHARES)
+
+
+@router.put("/boards/{bid}/shares")
+def set_shares(bid: str, body: SharesIn, user: User = Depends(ui_user), db: Session = Depends(get_db)):
+    """Replace who a collection is shared with (owner only). Members see the bookmarks in it."""
+    board = db.get(Board, bid)
+    if board is None or board.deleted or board.owner_id != user.id or board.scope == "global":
+        raise HTTPException(404, "not_found")
+    wanted: dict[int, str] = {}
+    for item in body.shares:
+        target = db.scalar(select(User).where(User.username == item.username.strip().lower()))
+        if target is None:
+            raise HTTPException(422, f"unknown_user:{item.username.strip()[:64]}")
+        if target.id == user.id:
+            raise HTTPException(422, "cannot_share_with_self")
+        wanted[target.id] = item.role
+    before = shares.members(db, bid)
+    shares.remove_all(db, bid)
+    for uid, role in wanted.items():
+        db.add(BoardShare(board_id=bid, user_id=uid, role=role))
+    db.flush()
+    # touch the board and its bookmarks so new members pull them; members that lost access reload
+    rev = next_rev(db)
+    board.rev = rev
+    for row in db.scalars(select(Bookmark).where(Bookmark.id.in_(shares.shared_bookmark_ids(db, {bid})))):
+        row.rev = rev
+    shares.bump_epoch(db, set(before) ^ set(wanted) | {uid for uid in wanted if before.get(uid) != wanted[uid]})
+    db.commit()
+    return {"ok": True, "shared_with": [{"username": db.get(User, uid).username, "role": role} for uid, role in wanted.items()]}
+
+
+@router.delete("/boards/{bid}/membership")
+def leave_board(bid: str, user: User = Depends(ui_user), db: Session = Depends(get_db)):
+    """Stop seeing a collection somebody shared with you."""
+    share = db.get(BoardShare, (bid, user.id))
+    if share is None:
+        raise HTTPException(404, "not_found")
+    db.delete(share)
+    shares.bump_epoch(db, {user.id})
     db.commit()
     return {"ok": True}

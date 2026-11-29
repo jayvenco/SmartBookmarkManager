@@ -132,3 +132,12 @@ class Feed(Base):
     last_checked_at: Mapped[int] = mapped_column(BigInteger, default=0)
     last_error: Mapped[str] = mapped_column(String(100), default="")
     created_at: Mapped[int] = mapped_column(BigInteger, default=0)
+
+
+class BoardShare(Base):
+    """A collection (board) shared with another user: viewer reads, editor can also add their own bookmarks."""
+
+    __tablename__ = "board_shares"
+    board_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
+    role: Mapped[str] = mapped_column(String(8), default="viewer")  # viewer | editor

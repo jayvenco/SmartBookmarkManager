@@ -3,9 +3,9 @@
 from sqlalchemy import or_, select, text
 from sqlalchemy.orm import Session
 
-from ..models import Board, Bookmark, Collection, Usage, User
+from ..models import Board, BoardShare, Bookmark, Collection, Usage, User
 from ..schemas import SyncIn, UsageIn
-from . import files, rules
+from . import files, rules, shares
 from .search import index_bookmark
 
 # Fields a client may set. Only fields the client actually sent are applied, so an older
@@ -117,8 +117,19 @@ def serialize_collection(c: Collection) -> dict:
     }
 
 
-def serialize_board(b: Board) -> dict:
+def serialize_board(b: Board, db: Session | None = None, user: User | None = None) -> dict:
+    extra: dict = {}
+    if db is not None and user is not None:
+        role = shares.board_role(db, user, b)
+        extra["my_role"] = role
+        if role == "owner":
+            names = {u.id: u.username for u in db.scalars(select(User).where(User.id.in_(list(shares.members(db, b.id)) or [0])))}
+            extra["shared_with"] = [{"username": names.get(uid, "?"), "role": r} for uid, r in shares.members(db, b.id).items()]
+        elif role in ("viewer", "editor"):
+            owner = db.get(User, b.owner_id)
+            extra["owner_name"] = owner.username if owner else ""
     return {
+        **extra,
         "id": b.id,
         "owner_id": b.owner_id,
         "scope": b.scope,
@@ -152,8 +163,19 @@ def sync(db: Session, user: User, payload: SyncIn, created: list | None = None, 
     )
     for kind, model, fields, items in plan:
         for inc in items:
-            is_new = kind == "bookmark" and db.get(Bookmark, inc.id) is None
+            before = db.get(Bookmark, inc.id) if kind == "bookmark" else None
+            is_new = kind == "bookmark" and before is None
+            old_boards = list(before.boards or []) if before is not None else []
+            if kind == "bookmark" and "boards" in inc.model_fields_set:
+                inc.boards = shares.allowed_board_ids(db, user, inc.boards, old_boards)
             status, row = _upsert(db, user, model, inc, fields, rev or alloc())
+            if kind == "bookmark" and status == "ok" and set(old_boards) != set(row.boards or []):
+                moved = set(old_boards) ^ set(row.boards or [])
+                if db.scalar(select(BoardShare.board_id).where(BoardShare.board_id.in_(moved)).limit(1)):
+                    shares.bump_epoch(db, shares.related_users(db, moved, user.id))  # others may lose or gain sight of it
+            if kind == "board" and status == "ok" and row.deleted:
+                shares.bump_epoch(db, shares.related_users(db, {row.id}, user.id))
+                shares.remove_all(db, row.id)
             touched[kind].add(inc.id)
             if status not in ("ok", "stale"):
                 rejected.append({"type": kind, "id": inc.id, "reason": status})
@@ -195,19 +217,22 @@ def pull(db: Session, user: User, since: int, touched: dict | None = None, rejec
         return cond
 
     visible = lambda m: or_(m.owner_id == user.id, m.scope == "global")  # noqa: E731
-    cond = visible(Bookmark) & select_rows(Bookmark, "bookmark", Bookmark.id)
-    if links_only:  # the browser extension only understands links
+    can_see = (Bookmark.owner_id == user.id) | (Bookmark.scope == "global") if links_only else shares.visible_bookmarks(db, user)
+    cond = can_see & select_rows(Bookmark, "bookmark", Bookmark.id)
+    if links_only:  # the browser extension only understands links, and never sees shared collections
         cond = cond & (Bookmark.kind == "link")
     bookmarks = db.scalars(select(Bookmark).where(cond)).all()
     collections = db.scalars(select(Collection).where(visible(Collection), select_rows(Collection, "collection", Collection.id))).all()
-    boards = db.scalars(select(Board).where(visible(Board), select_rows(Board, "board", Board.id))).all()
+    board_cond = visible(Board) | Board.id.in_(shares.shared_board_ids(db, user)) if not links_only else visible(Board)
+    boards = db.scalars(select(Board).where(board_cond, select_rows(Board, "board", Board.id))).all()
     usage = db.scalars(select(Usage).where(Usage.user_id == user.id, select_rows(Usage, "usage", Usage.bookmark_id))).all()
 
     return {
         "rev": cur,
         "bookmarks": [serialize_bookmark(b) for b in bookmarks],
         "collections": [serialize_collection(c) for c in collections],
-        "boards": [serialize_board(b) for b in boards],
+        "boards": [serialize_board(b, db, user) for b in boards],
+        "epoch": int((user.settings or {}).get("epoch", 0)),
         "usage": [
             {"bookmark_id": u.bookmark_id, "open_count": u.open_count, "last_opened_at": u.last_opened_at}
             for u in usage

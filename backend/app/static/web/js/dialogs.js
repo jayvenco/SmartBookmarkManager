@@ -4,7 +4,7 @@ import { ACCEPT, MAX_UPLOAD_MB, UPLOAD_ERRORS, kindOfFile, uploadFile } from "./
 import { HELP } from "./query.js";
 import { newSmartId, saveSmart, smart } from "./smartlists.js";
 import {
-  addToBoard, canEdit, pull, categoryAndDescendants, categoryTree, findByUrl, removeBookmarks, removeBoard,
+  addToBoard, canAddToBoard, canEdit, pull, categoryAndDescendants, categoryTree, findByUrl, removeBookmarks, removeBoard,
   removeCategory, saveBoard, saveBookmark, saveCategory, state, updateBookmarks,
 } from "./state.js";
 import { h, looksLikeUrl, normalizeUrl, toast } from "./utils.js";
@@ -78,7 +78,7 @@ export function bookmarkDialog({ existing = null, url = "", kind: wanted = "link
     const starred = h("input", { type: "checkbox", checked: !!existing?.starred });
     const pinned = h("input", { type: "checkbox", checked: !!existing?.pinned });
     const global = h("input", { type: "checkbox", checked: existing?.scope === "global" });
-    const boardChecks = [...state.boards.values()].sort((a, b) => a.name.localeCompare(b.name)).map((b) => ({
+    const boardChecks = [...state.boards.values()].filter((b) => canAddToBoard(b) || (existing?.boards || []).includes(b.id)).sort((a, b) => a.name.localeCompare(b.name)).map((b) => ({
       id: b.id,
       box: h("input", { type: "checkbox", checked: (existing?.boards || []).includes(b.id) }),
       el: null,
@@ -269,18 +269,55 @@ export function boardDialog({ existing = null, ids = [] } = {}) {
         style: { background: c || "transparent", borderColor: c === color ? "var(--text)" : "var(--border)" },
         onclick: () => { color = c; paint(); } })));
     paint();
-    const form = h("form", { class: "modal-body", onsubmit: (e) => {
+    // sharing (owner of a private collection only)
+    const canShare = !existing || (existing.owner_id === state.user.id && existing.scope !== "global");
+    let rows = (existing?.shared_with || []).map((s) => ({ ...s }));
+    const shareBox = h("div", { class: "feed-list" });
+    const shareUser = h("input", { placeholder: "Username", maxlength: "64" });
+    const shareRole = h("select", {}, h("option", { value: "viewer" }, "Can view"), h("option", { value: "editor" }, "Can add bookmarks"));
+    const err = h("div", { class: "err" });
+    const paintShares = () => shareBox.replaceChildren(...rows.map((r, i) => h("div", { class: "feed-row" },
+      h("div", { class: "grow" }, r.username), h("span", { class: "muted" }, r.role === "editor" ? "Can add bookmarks" : "Can view"),
+      h("button", { class: "btn sm", type: "button", onclick: () => { rows.splice(i, 1); paintShares(); } }, "Remove"))));
+    paintShares();
+    const addShare = () => {
+      const u = shareUser.value.trim().toLowerCase();
+      if (!u) return;
+      rows = rows.filter((r) => r.username !== u).concat({ username: u, role: shareRole.value });
+      shareUser.value = "";
+      paintShares();
+    };
+    shareUser.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addShare(); } });
+    const form = h("form", { class: "modal-body", onsubmit: async (e) => {
       e.preventDefault();
+      err.textContent = "";
+      addShare();
       const patch = { name: name.value.trim(), emoji: emoji.value.trim(), color };
       if (isAdmin() && (!existing || existing.owner_id === state.user.id)) patch.scope = global.checked ? "global" : "private";
       const board = saveBoard(patch, existing);
       if (ids.length) addToBoard(ids, board.id);
+      const before = JSON.stringify((existing?.shared_with || []).map((s) => [s.username, s.role]).sort());
+      const after = JSON.stringify(rows.map((s) => [s.username, s.role]).sort());
+      if (canShare && patch.scope !== "global" && before !== after) {
+        try {
+          await pull(); // the server must know the collection first
+          await api("PUT", `/boards/${board.id}/shares`, { shares: rows.map((s) => ({ username: s.username, role: s.role })) });
+          await pull();
+        } catch (ex) {
+          err.textContent = ex.detail?.startsWith("unknown_user:") ? `There is no user called "${ex.detail.slice(13)}".` : ex.detail === "cannot_share_with_self" ? "You cannot share with yourself." : "Could not update sharing.";
+          return;
+        }
+      }
       close(board);
     } },
       h("h3", {}, existing ? "Edit collection" : ids.length ? `New collection from ${ids.length} bookmark${ids.length === 1 ? "" : "s"}` : "New collection"),
       h("div", { class: "row2", style: { gridTemplateColumns: "90px 1fr" } }, field("Emoji", emoji), field("Name", name)),
       field("Color", sw),
       isAdmin() && (!existing || existing.owner_id === state.user.id) ? h("label", { class: "check" }, global, "Global: visible to all users") : null,
+      canShare && editable ? h("div", { class: "field" }, "Share with other users",
+        h("div", { class: "muted" }, "They see the bookmarks in this collection. Your bookmarks stay yours."),
+        shareBox, h("div", { class: "row2", style: { gridTemplateColumns: "1fr auto auto" } }, shareUser, shareRole, h("button", { class: "btn", type: "button", onclick: addShare }, "Add"))) : null,
+      err,
       h("div", { class: "modal-actions" },
         existing && editable ? h("button", { class: "btn danger", type: "button", onclick: async () => {
           if (await confirmBox("Delete collection", "The bookmarks stay; they are only removed from this collection.")) { removeBoard(existing); close(null); }
@@ -328,6 +365,11 @@ export function searchHelp() {
     h("div", { class: "muted" }, "Combine words and filters. Words search title, URL, notes, tags and the saved page text."),
     h("div", { class: "help-grid" }, HELP.map(([code, text]) => [h("code", {}, code), h("span", {}, text)])),
     h("div", { class: "modal-actions" }, h("span", { class: "spacer" }), h("button", { class: "btn primary", type: "button", onclick: () => close() }, "Close"))));
+}
+
+export async function leaveBoardDialog(board) {
+  if (!(await confirmBox("Shared collection", `"${board.name}" is shared with you by ${board.owner_name || "another user"}. Stop seeing it? Their bookmarks stay theirs.`, "Stop seeing it"))) return;
+  try { await api("DELETE", `/boards/${board.id}/membership`); await pull(); toast("Collection removed from your view"); } catch (_) { toast("Could not leave this collection", "error"); }
 }
 
 // ---------- move ----------

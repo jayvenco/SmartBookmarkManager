@@ -1,7 +1,7 @@
 // Rules: when a new bookmark matches a condition, apply actions (tags, category, collection, star...).
 import { api } from "./api.js";
 import { categoryOptions, openModal } from "./dialogs.js";
-import { pull, state } from "./state.js";
+import { canAddToBoard, pull, state } from "./state.js";
 import { h, toast } from "./utils.js";
 
 const FIELDS = { domain: "the website", url: "the address", title: "the title", description: "the description", tag: "a tag", any: "any text" };
@@ -35,7 +35,7 @@ export function openRules() {
     const tag = h("input", { placeholder: "Add tag" });
     const cat = h("select", {});
     categoryOptions(cat, null, { none: "Do not change category" });
-    const board = h("select", {}, h("option", { value: "" }, "Do not add to a collection"), [...state.boards.values()].map((b) => h("option", { value: b.id }, b.name)));
+    const board = h("select", {}, h("option", { value: "" }, "Do not add to a collection"), [...state.boards.values()].filter(canAddToBoard).map((b) => h("option", { value: b.id }, b.name)));
     const status = h("select", {}, h("option", { value: "" }, "Keep status"), ["unread", "reading", "read", "archived"].map((s) => h("option", { value: s }, "Mark as " + s)));
     const star = h("input", { type: "checkbox" }), pin = h("input", { type: "checkbox" });
     const form = h("form", { class: "feed-add", onsubmit: async (e) => {

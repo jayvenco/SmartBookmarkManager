@@ -44,7 +44,11 @@ def _fts_query(q: str) -> str | None:
     return " ".join(f'"{t}"*' for t in terms[:12])
 
 
-def visible(user: User):
+def visible(user: User, db: Session | None = None):
+    if db is not None:  # include bookmarks in collections shared with the user
+        from .shares import visible_bookmarks
+
+        return visible_bookmarks(db, user)
     return or_(Bookmark.owner_id == user.id, Bookmark.scope == "global")
 
 
@@ -56,8 +60,9 @@ def search_bookmarks(
     collection_id: str | None = None,
     status: str | None = None,
     limit: int = 100,
+    shared: bool = False,
 ) -> list[Bookmark]:
-    stmt = select(Bookmark).where(Bookmark.deleted.is_(False), visible(user))
+    stmt = select(Bookmark).where(Bookmark.deleted.is_(False), visible(user, db if shared else None))
     fts = _fts_query(q) if q else None
     if q and not fts:
         return []

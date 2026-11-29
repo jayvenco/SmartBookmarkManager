@@ -1,6 +1,6 @@
-import { boardDialog, categoryDialog, smartDialog } from "./dialogs.js";
+import { boardDialog, categoryDialog, leaveBoardDialog, smartDialog } from "./dialogs.js";
 import { smart } from "./smartlists.js";
-import { addToBoard, canEdit, categoryTree, state, updateBookmarks } from "./state.js";
+import { addToBoard, canAddToBoard, canEdit, categoryTree, state, updateBookmarks } from "./state.js";
 import { h, hueOf, icon, saveStore, setChildren, store } from "./utils.js";
 import { counts, setView, toggleTag, view } from "./view.js";
 
@@ -61,11 +61,12 @@ export function renderSidebar(root) {
   }
 
   const boards = [...state.boards.values()].sort((a, b) => a.name.localeCompare(b.name)).map((b) => navItem({
-    emoji: b.emoji || null, ico: b.emoji ? null : "tag", dot: b.color || null, label: b.name, count: c.byBoard.get(b.id) || 0,
+    emoji: b.emoji || null, ico: b.emoji ? null : (b.owner_id !== state.user.id && b.scope !== "global") || (b.shared_with || []).length ? "globe" : "tag", dot: b.color || null,
+    label: b.owner_id !== state.user.id && b.my_role && b.my_role !== "global" ? `${b.name} (${b.owner_name})` : b.name, count: c.byBoard.get(b.id) || 0,
     active: m("board") && view.board === b.id,
     onclick: () => setView({ mode: "board", board: b.id }),
-    onDrop: (ids) => addToBoard(ids, b.id),
-    onEdit: () => boardDialog({ existing: b }),
+    onDrop: canAddToBoard(b) ? (ids) => addToBoard(ids, b.id) : null,
+    onEdit: () => (b.my_role === "viewer" || b.my_role === "editor" ? leaveBoardDialog(b) : boardDialog({ existing: b })),
   }));
   const dropzone = h("div", { class: "dropzone" }, "Drop bookmarks here to create a collection");
   dropzone.addEventListener("dragover", (e) => { if (dnd.ids.length) { e.preventDefault(); dropzone.classList.add("drop"); } });

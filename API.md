@@ -54,6 +54,10 @@ The web app uses the same engine through cookie-authenticated `GET/POST /ui/sync
 
 Cookie-only: `GET /ui/extension.zip` downloads the browser extension (used by the web app's Settings).
 
+## Shared collections (cookie-only, web UI)
+
+`PUT /ui/boards/{id}/shares` `{shares: [{username, role: viewer|editor}]}` replaces the share list (owner only, max 20; 422 `unknown_user:<name>`). `DELETE /ui/boards/{id}/membership` leaves a collection shared with you. Boards in `/ui/sync` carry `my_role` (`owner|editor|viewer|global`), `shared_with` (owner) or `owner_name` (member); the pull carries `epoch`, which changes when access changes and tells the web app to reload. `/api/v1/sync` ignores shares.
+
 ## Feeds and rules (cookie-only, web UI)
 
 `GET/POST /ui/feeds` (`{url, tags?, collection_id?}`, 422 with `not_a_feed`, `blocked_address`, `unreachable`, ...), `PATCH/DELETE /ui/feeds/{id}`, `POST /ui/feeds/{id}/refresh` (`{added}`). `GET/PUT /ui/rules` (`{rules: [{id, name?, enabled, field: domain|url|title|description|tag|any, op: contains|equals|starts_with, value, actions: [{type: add_tag|set_category|add_board|star|pin|set_status, value?}]}]}`), `POST /ui/rules/run` (`{changed}`).
