@@ -199,3 +199,5 @@ dialog.modal::backdrop { background: rgba(0, 0, 0, .55); backdrop-filter: blur(3
   .brand small, .search-trigger span.label { display: none; }
   .search-trigger { min-width: 0; }
 }
+
+.grid-gap { display: grid; gap: 10px; }

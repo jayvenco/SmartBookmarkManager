@@ -270,3 +270,20 @@ def test_unreachable_provider_gives_a_code_without_secrets():
     with pytest.raises(ai.AIError) as e:
         ai.complete(cfg, "s", "u")
     assert str(e.value) == "provider_unreachable" and "supersecret" not in str(e.value)
+
+
+def test_openai_provider_uses_chat_completions(provider, monkeypatch):
+    monkeypatch.setattr(ai, "OPENAI_URL", provider + "/v1/chat/completions")
+    cfg = {**ai.DEFAULTS, "provider": "openai", "openai_key": "sk-oa"}
+    assert ai.is_enabled(cfg)
+    assert ai.parse_tags(ai.complete(cfg, "sys", "usr")) == ["local"]
+    path, headers, body = _Provider.seen[0]
+    assert headers["Authorization"] == "Bearer sk-oa" and body["model"] == "gpt-4o-mini"
+    assert "max_completion_tokens" in body and "temperature" not in body
+
+
+def test_openai_settings_roundtrip_hides_key(client, admin):
+    cookie_login(client)
+    body = configure(client, provider="openai", openai_model="gpt-4o", openai_key="sk-secret")
+    assert body["provider"] == "openai" and body["openai_key_set"] and body["enabled"]
+    assert "sk-secret" not in client.get("/ui/ai-settings").text

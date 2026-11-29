@@ -1,0 +1,75 @@
+import { loadAi } from "./ai.js";
+import { api } from "./api.js";
+import { h } from "./utils.js";
+
+// Admin form for the AI provider (Claude, OpenAI/GPT or a local OpenAI-compatible server such as Ollama).
+// Keys are write-only: the server only says whether one is stored.
+export async function aiProviderForm() {
+  const s = await api("GET", "/ai-settings");
+  const field = (label, input, hint) => h("label", { class: "field" }, label, input, hint ? h("span", { class: "note" }, hint) : null);
+  const secret = (isSet, placeholder) => h("input", { type: "password", autocomplete: "off", placeholder: isSet ? "Key is stored (leave empty to keep it)" : placeholder });
+  const provider = h("select", {}, [["none", "Off"], ["claude", "Claude (Anthropic)"], ["openai", "OpenAI (GPT)"], ["local", "Local server (Ollama, LM Studio, ...)"]].map(([v, t]) => h("option", { value: v }, t)));
+  provider.value = s.provider;
+  const claudeModel = h("input", { value: s.claude_model, placeholder: "claude-haiku-5-5" });
+  const claudeKey = secret(s.claude_key_set, "sk-ant-...");
+  const openaiModel = h("input", { value: s.openai_model, placeholder: "gpt-4o-mini" });
+  const openaiKey = secret(s.openai_key_set, "sk-...");
+  const localUrl = h("input", { value: s.local_url, placeholder: "http://192.168.1.10:11434/v1" });
+  const localModel = h("input", { value: s.local_model, placeholder: "llama3.1" });
+  const localKey = secret(s.local_key_set, "Optional");
+  const maxChars = h("input", { type: "number", min: "500", max: "30000", value: String(s.max_chars) });
+  const language = h("input", { value: s.language });
+  const timeout = h("input", { type: "number", min: "5", max: "300", value: String(s.timeout) });
+  const out = h("div", { class: "note" });
+
+  const groups = {
+    claude: h("div", { class: "grid-gap" }, field("Claude model", claudeModel), field("Claude API key", claudeKey, "Stays on this server.")),
+    openai: h("div", { class: "grid-gap" }, field("OpenAI model", openaiModel), field("OpenAI API key", openaiKey, "Stays on this server.")),
+    local: h("div", { class: "grid-gap" },
+      field("Server URL (OpenAI-compatible, ending in /v1)", localUrl, "Ollama: http://<host>:11434/v1. Must be reachable from the server container."),
+      field("Model", localModel), field("API key", localKey)),
+  };
+  const show = () => { for (const [k, el] of Object.entries(groups)) el.classList.toggle("hidden", k !== provider.value); };
+  provider.addEventListener("change", show);
+  show();
+
+  const body = (extra = {}) => {
+    const b = {
+      provider: provider.value, claude_model: claudeModel.value, openai_model: openaiModel.value, local_url: localUrl.value, local_model: localModel.value,
+      max_chars: Number(maxChars.value), language: language.value, timeout: Number(timeout.value), ...extra,
+    };
+    if (claudeKey.value.trim()) b.claude_key = claudeKey.value.trim();
+    if (openaiKey.value.trim()) b.openai_key = openaiKey.value.trim();
+    if (localKey.value.trim()) b.local_key = localKey.value.trim();
+    return b;
+  };
+  const save = async () => {
+    const r = await api("PUT", "/ai-settings", body());
+    claudeKey.value = openaiKey.value = localKey.value = "";
+    await loadAi();
+    return r;
+  };
+  const fail = (e) => { out.textContent = e.detail === "invalid_local_url" ? "The server URL must start with http:// or https://." : `Could not save (${e.detail || e.message || "error"}).`; };
+
+  return h("div", { class: "field" }, "AI provider",
+    h("div", { class: "note" }, "Used to suggest tags. Page text is sent to the provider you pick; with a local server it stays on your network."),
+    field("Provider", provider), groups.claude, groups.openai, groups.local,
+    field("Page text sent to the model (characters)", maxChars, "Lower is cheaper and faster."),
+    field("Tag language", language), field("Timeout (seconds)", timeout),
+    h("div", { class: "modal-actions" },
+      h("button", { class: "btn primary", type: "button", onclick: async () => {
+        out.textContent = "Saving...";
+        try { const r = await save(); out.textContent = r.enabled ? "Saved. AI is on." : "Saved. AI is off (provider is Off or incomplete)."; } catch (e) { fail(e); }
+      } }, "Save"),
+      h("button", { class: "btn", type: "button", onclick: async () => {
+        out.textContent = "Saving and testing...";
+        try {
+          await save();
+          const r = await api("POST", "/ai-test");
+          out.textContent = r.ok ? `Works. The model answered: ${r.reply}` : `Failed: ${r.error.replace(/_/g, " ")}`;
+        } catch (e) { fail(e); }
+      } }, "Save & test"),
+      ...["claude", "openai", "local"].filter((p) => s[p + "_key_set"]).map((p) =>
+        h("button", { class: "btn", type: "button", onclick: async () => { await api("PUT", "/ai-settings", body({ [p + "_key"]: "" })); await loadAi(); out.textContent = `Stored ${p} key removed.`; } }, `Remove ${p} key`))),
+    out);
+}

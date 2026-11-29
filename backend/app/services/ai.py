@@ -1,4 +1,4 @@
-"""AI helpers: provider calls (Claude or an OpenAI-compatible endpoint such as Ollama),
+"""AI helpers: provider calls (Claude, OpenAI (GPT) or an OpenAI-compatible endpoint such as Ollama),
 the tagging prompt, tolerant output parsing and tag normalisation.
 
 Keys and settings live in the `meta` table and never leave the server.
@@ -21,16 +21,18 @@ from .search import index_bookmark
 from .sync import next_rev
 
 DEFAULTS = {
-    "provider": "none",  # none | claude | local
+    "provider": "none",  # none | claude | openai | local
     "claude_model": "claude-haiku-5-5",
+    "openai_model": "gpt-4o-mini",
     "local_url": "",  # OpenAI-compatible base URL, e.g. http://192.168.1.10:11434/v1
     "local_model": "",
     "max_chars": 6000,  # page text sent to the model (main cost lever)
     "language": "english",
     "timeout": 30,
 }
-SECRETS = ("claude_key", "local_key")
+SECRETS = ("claude_key", "openai_key", "local_key")
 ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
+OPENAI_URL = "https://api.openai.com/v1/chat/completions"
 MAX_TAGS = 5
 MAX_VOCAB_CHARS = 1000
 
@@ -65,6 +67,7 @@ def save_config(db: Session, values: dict) -> None:
 def public_config(cfg: dict) -> dict:
     out = {k: cfg[k] for k in DEFAULTS}
     out["claude_key_set"] = bool(cfg.get("claude_key"))
+    out["openai_key_set"] = bool(cfg.get("openai_key"))
     out["local_key_set"] = bool(cfg.get("local_key"))
     out["enabled"] = is_enabled(cfg)
     return out
@@ -73,6 +76,8 @@ def public_config(cfg: dict) -> dict:
 def is_enabled(cfg: dict) -> bool:
     if cfg["provider"] == "claude":
         return bool(cfg.get("claude_key") and cfg["claude_model"])
+    if cfg["provider"] == "openai":
+        return bool(cfg.get("openai_key") and cfg["openai_model"])
     if cfg["provider"] == "local":
         return bool(cfg["local_url"] and cfg["local_model"])
     return False
@@ -111,6 +116,15 @@ def complete(cfg: dict, system: str, user: str, max_tokens: int = 300) -> str:
                 timeout,
             )
             return "".join(part.get("text", "") for part in data["content"] if part.get("type") == "text")
+        if cfg["provider"] == "openai":
+            data = _post(
+                OPENAI_URL,
+                {"Authorization": f"Bearer {cfg['openai_key']}"},
+                {"model": cfg["openai_model"], "max_completion_tokens": max_tokens + 200, "stream": False,
+                 "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]},
+                timeout,
+            )
+            return data["choices"][0]["message"]["content"] or ""
         headers = {"Authorization": f"Bearer {cfg['local_key']}"} if cfg.get("local_key") else {}
         data = _post(
             cfg["local_url"].rstrip("/") + "/chat/completions",

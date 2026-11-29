@@ -1,4 +1,5 @@
 import { ai, setAutoTag } from "./ai.js";
+import { aiProviderForm } from "./ai-admin.js";
 import { api } from "./api.js";
 import { openModal } from "./dialogs.js";
 import { exportJson, openImporter } from "./importer.js";
@@ -17,7 +18,8 @@ export function applyTheme(id) {
   try { localStorage.setItem("sbm.theme", id); } catch (_) {}
 }
 
-export function openSettings({ onLogout }) {
+export async function openSettings({ onLogout }) {
+  const adminForm = state.user.role === "admin" ? await aiProviderForm().catch(() => null) : null;
   return openModal((close) => {
     const current = document.documentElement.getAttribute("data-theme") || "midnight";
     const themeBox = h("div", { class: "swatches" });
@@ -35,7 +37,8 @@ export function openSettings({ onLogout }) {
               const box = h("input", { type: "checkbox", checked: ai.autoTag, onchange: async () => { try { await setAutoTag(box.checked); } catch (_) { box.checked = !box.checked; } } });
               return h("span", {}, box, " Tag new bookmarks automatically (page text is sent to the AI provider)");
             })())
-        : h("div", { class: "note" }, "AI tagging is off. An admin can set up a provider on the account page."),
+        : h("div", { class: "note" }, state.user.role === "admin" ? "AI tagging is off. Pick a provider below." : "AI tagging is off. Ask an admin to set up a provider in Settings."),
+      adminForm,
       h("div", { class: "modal-actions" },
         h("button", { class: "btn", type: "button", onclick: () => { close(); openImporter(); } }, icon("upload"), "Import"),
         h("button", { class: "btn", type: "button", onclick: exportJson }, icon("download"), "Export JSON")),

@@ -279,9 +279,11 @@ def put_server_settings(body: ServerSettingsIn, _: User = Depends(ui_admin), db:
 # --- AI (admin config, per-user opt-in, tagging) ---------------------------
 
 class AISettingsIn(BaseModel):
-    provider: Literal["none", "claude", "local"] = "none"
+    provider: Literal["none", "claude", "openai", "local"] = "none"
     claude_model: str = Field(default="claude-haiku-5-5", max_length=100)
     claude_key: str | None = Field(default=None, max_length=300)  # None keeps, "" removes
+    openai_model: str = Field(default="gpt-4o-mini", max_length=100)
+    openai_key: str | None = Field(default=None, max_length=300)
     local_url: str = Field(default="", max_length=500)
     local_model: str = Field(default="", max_length=200)
     local_key: str | None = Field(default=None, max_length=300)
@@ -297,10 +299,10 @@ def get_ai_settings(_: User = Depends(ui_admin), db: Session = Depends(get_db)):
 
 @router.put("/ai-settings")
 def put_ai_settings(body: AISettingsIn, _: User = Depends(ui_admin), db: Session = Depends(get_db)):
-    values = body.model_dump(exclude={"claude_key", "local_key"})
+    values = body.model_dump(exclude={"claude_key", "openai_key", "local_key"})
     if values["local_url"] and not ai.valid_local_url(values["local_url"]):
         raise HTTPException(422, "invalid_local_url")
-    for key in ("claude_key", "local_key"):
+    for key in ("claude_key", "openai_key", "local_key"):
         if getattr(body, key) is not None:
             values[key] = getattr(body, key).strip()
     ai.save_config(db, values)
