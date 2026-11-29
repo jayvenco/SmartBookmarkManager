@@ -34,7 +34,7 @@ const IS = {
   ai: (b) => (b.ai_tags || []).length > 0, global: (b) => b.scope === "global", untagged: (b) => !(b.tags || []).length,
 };
 const HAS = {
-  notes: (b) => !!b.notes, tags: (b) => (b.tags || []).length > 0, description: (b) => !!b.description, summary: (b) => !!b.summary,
+  notes: (b) => !!b.notes, copy: (b) => !!b.archived_at, tags: (b) => (b.tags || []).length > 0, description: (b) => !!b.description, summary: (b) => !!b.summary,
 };
 const lc = (s) => String(s || "").toLowerCase();
 
@@ -97,7 +97,7 @@ export const HELP = [
   ["tag:python  -tag:old", "has / does not have a tag"],
   ["is:fav  is:unread  is:archived  is:pinned", "state (also is:ai, is:untagged, is:dead, is:global)"],
   ["type:note  type:pdf  type:image  type:link", "kind of bookmark"],
-  ["has:notes  has:summary  has:tags", "has this field filled in"],
+  ["has:notes  has:summary  has:copy  has:tags", "has this field filled in"],
   ["cat:dev  board:reading  domain:github.com", "category, collection or website"],
   ["after:2025-01-31  before:2025-12-01  after:7d", "date added (7d, 2w, 3m, 1y = last …)"],
   ["\"exact phrase\"  -word", "phrase, or exclude a word"],

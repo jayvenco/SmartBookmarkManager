@@ -132,7 +132,7 @@ def parse_text(html: str, limit: int = 20000) -> str:
     return " ".join(p.parts)[:limit]
 
 
-def _read_page(url: str) -> tuple[str, str]:
+def _read_page(url: str, max_bytes: int = MAX_BYTES) -> tuple[str, str]:
     """Returns (html, final_url). Follows redirects, re-checking every hop."""
     for _ in range(MAX_REDIRECTS + 1):
         u = urlparse(url)
@@ -152,7 +152,7 @@ def _read_page(url: str) -> tuple[str, str]:
             ctype = resp.getheader("Content-Type", "")
             if "html" not in ctype.lower():
                 raise FetchError("not_html")
-            raw = resp.read(MAX_BYTES)
+            raw = resp.read(max_bytes)
             match = re.search(r"charset=([\w-]+)", ctype, re.I) or re.search(rb"<meta[^>]+charset=[\"']?([\w-]+)", raw[:4096], re.I)
             charset = match.group(1) if match and isinstance(match.group(1), str) else (match.group(1).decode("ascii", "ignore") if match else "utf-8")
             try:
@@ -208,3 +208,8 @@ def fetch_page(url: str) -> dict:
         return {"ok": True, "url": final, **parse_meta(html, final), "text": parse_text(html)}
     except FetchError as e:
         return {"ok": False, "error": str(e), "text": ""}
+
+
+def fetch_html(url: str, max_bytes: int = 2 * 1024 * 1024) -> tuple[str, str]:
+    """(html, final_url) of a public page, for the reader copy. Raises FetchError."""
+    return _read_page(url.strip(), max_bytes)

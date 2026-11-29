@@ -209,3 +209,18 @@ dialog.modal::backdrop { background: rgba(0, 0, 0, .55); backdrop-filter: blur(3
 .card-thumb { width: 100%; max-height: 160px; object-fit: cover; border-radius: 8px; background: var(--card); }
 .fav svg { width: 18px; height: 18px; }
 .seg button { padding: 4px 12px; }
+dialog.modal:has(.reader) { width: min(860px, 96vw); }
+.reader-head { display: flex; gap: 10px; align-items: flex-start; }
+.reader-head h2 { margin: 0 0 4px; font-size: 20px; line-height: 1.25; }
+.reader-bar { position: sticky; top: -18px; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--card-hover); border: 1px solid var(--border); border-radius: 8px; font-size: 13px; }
+.reader-text { font-size: 16px; line-height: 1.7; max-width: 70ch; margin: 0 auto; width: 100%; }
+.reader-text h2, .reader-text h3, .reader-text h4 { line-height: 1.3; margin: 1.4em 0 .4em; }
+.reader-text p, .reader-text li { margin: .7em 0; }
+.reader-text img { max-width: 100%; height: auto; border-radius: 8px; }
+.reader-text figure { margin: 1em 0; } .reader-text figcaption { font-size: 12px; color: var(--muted); }
+.reader-text pre { overflow-x: auto; padding: 10px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; font-size: 13px; line-height: 1.5; }
+.reader-text blockquote { margin: 1em 0; padding-left: 14px; border-left: 3px solid var(--border); color: var(--muted); }
+.reader-text mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
+.hl-list { display: grid; gap: 10px; max-width: 70ch; margin: 0 auto; width: 100%; }
+.hl-item { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); }
+.hl-item blockquote { margin: 0; font-style: italic; }

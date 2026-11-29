@@ -92,6 +92,7 @@ def serialize_bookmark(b: Bookmark) -> dict:
         "ai_tags": b.ai_tags or [],
         "summary": b.summary or "",
         "kind": b.kind or "link",
+        "archived_at": b.archived_at or 0,
         "file_name": b.file_name or "",
         "file_mime": b.file_mime or "",
         "file_size": b.file_size or 0,
@@ -158,6 +159,9 @@ def sync(db: Session, user: User, payload: SyncIn, created: list | None = None, 
             elif status == "ok" and kind == "bookmark":
                 if "tags" in inc.model_fields_set:  # AI tags the user removed are no longer AI tags
                     row.ai_tags = [t for t in (row.ai_tags or []) if t in (row.tags or [])]
+                if row.deleted and row.archived_at:
+                    files.remove_archive(row.id)
+                    row.archived_at = 0
                 if row.deleted and row.file_name:
                     files.remove(row.id)
                     row.file_name, row.file_mime, row.file_size = "", "", 0

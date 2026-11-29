@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0 (unreleased)
+
+Phase C2: reader copies and highlights.
+
+- **Save readable copy** (detail panel): the server fetches the page (SSRF-safe), keeps the main text as a list of safe blocks (headings, paragraphs, lists, quotes, code, image links) in `data/archives/` and shows it in a **Reader view**. The page's own markup or scripts are never stored or shown. Images are linked, not copied; videos and full-page snapshots are not stored.
+- The copy text is searchable (full-text) and is used by AI tagging and summaries. `has:copy` finds bookmarks with a copy.
+- **Highlights**: select text in the Reader view and press *Highlight*; add a note or remove it. Highlights are private per user (also on global bookmarks).
+- Settings: optionally save a copy of every new link automatically.
+
 ## 0.5.0 (unreleased)
 
 Phase C1: notes, images and PDFs.

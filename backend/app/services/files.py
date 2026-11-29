@@ -8,6 +8,7 @@ from pathlib import Path
 from ..db import DATA_DIR
 
 FILES_DIR = DATA_DIR / "files"
+ARCHIVE_DIR = DATA_DIR / "archives"
 MAX_FILE_BYTES = int(os.environ.get("SBM_MAX_UPLOAD_MB", "25")) * 1024 * 1024
 MAX_USER_BYTES = int(os.environ.get("SBM_MAX_USER_MB", "2000")) * 1024 * 1024
 _ID = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
@@ -51,3 +52,13 @@ def remove(bookmark_id: str) -> None:
 def safe_name(name: str) -> str:
     name = re.sub(r"[\x00-\x1f\\/\"<>|?*:]+", "_", name or "").strip(" .")
     return (name or "file")[:120]
+
+
+def archive_path(bookmark_id: str) -> Path | None:
+    return ARCHIVE_DIR / (bookmark_id + ".json") if _ID.match(bookmark_id) else None
+
+
+def remove_archive(bookmark_id: str) -> None:
+    p = archive_path(bookmark_id)
+    if p is not None:
+        p.unlink(missing_ok=True)

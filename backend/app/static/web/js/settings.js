@@ -1,4 +1,5 @@
 import { ai, setAutoTag } from "./ai.js";
+import { prefs, setAutoArchive } from "./archive.js";
 import { aiProviderForm } from "./ai-admin.js";
 import { api } from "./api.js";
 import { openModal } from "./dialogs.js";
@@ -31,6 +32,11 @@ export async function openSettings({ onLogout }) {
       h("h3", {}, "Settings"),
       h("div", { class: "muted" }, `Signed in as ${state.user.username} (${state.user.role})`),
       h("label", { class: "field" }, "Theme", themeBox),
+      h("label", { class: "field" }, "Reader copies",
+        (() => {
+          const box = h("input", { type: "checkbox", checked: prefs.autoArchive, onchange: async () => { try { await setAutoArchive(box.checked); } catch (_) { box.checked = !box.checked; } } });
+          return h("span", {}, box, " Save a readable copy of every new link on the server (public pages only)");
+        })()),
       ai.enabled
         ? h("label", { class: "field" }, "AI",
             (() => {

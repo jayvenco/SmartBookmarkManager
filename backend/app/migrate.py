@@ -10,6 +10,7 @@ ADDED_COLUMNS = {
         ("boards", "JSON NOT NULL DEFAULT '[]'"),
         ("ai_tags", "JSON NOT NULL DEFAULT '[]'"),
         ("summary", "TEXT NOT NULL DEFAULT ''"),
+        ("archived_at", "BIGINT NOT NULL DEFAULT 0"),
         ("kind", "VARCHAR(8) NOT NULL DEFAULT 'link'"),
         ("file_name", "TEXT NOT NULL DEFAULT ''"),
         ("file_mime", "VARCHAR(100) NOT NULL DEFAULT ''"),

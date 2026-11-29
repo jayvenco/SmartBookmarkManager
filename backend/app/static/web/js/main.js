@@ -5,6 +5,7 @@ import { bookmarkDialog } from "./dialogs.js";
 import { renderDetail } from "./detail.js";
 import { initLibrary, renderLibrary } from "./library.js";
 import { openSettings } from "./settings.js";
+import { loadPrefs } from "./archive.js";
 import { loadSmart } from "./smartlists.js";
 import { renderSidebar } from "./sidebar.js";
 import { closeSpotlight, openSpotlight } from "./spotlight.js";
@@ -23,7 +24,7 @@ async function boot() {
   state.user = me;
   if (window.innerWidth < 1180 && !booted) view.detail = false; // detail is an overlay on narrow screens
   try {
-    await Promise.all([load(), loadAi(), loadSmart()]);
+    await Promise.all([load(), loadAi(), loadSmart(), loadPrefs()]);
   } catch (e) {
     root.replaceChildren(h("div", { class: "auth" }, h("div", { class: "auth-card" }, h("h1", {}, "Cannot load your bookmarks"), h("div", { class: "err" }, e.message), h("button", { class: "btn primary", onclick: () => location.reload() }, "Retry"))));
     return;

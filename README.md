@@ -21,6 +21,8 @@ Self-hosted bookmark manager: an Edge (Chromium, Manifest V3) extension plus a s
 - Usage tracking per user (`open count`, `last opened`) is recorded from day one; the dashboard follows in phase 2.
 - One-time import of the Edge bookmarks.
 
+**Reader copies and highlights:** *Save readable copy* in the detail panel keeps the text of a page on your server (`data/archives`), so you can still read it when the page is gone, and lets you highlight passages. Images stay linked. Turn on automatic copies for new links in Settings.
+
 **Notes and files:** besides links you can save text notes, images and PDFs (*Note* and *File* buttons). They are stored on the server in `data/files`, so back that folder up together with the database. Limits: `SBM_MAX_UPLOAD_MB` (25) and `SBM_MAX_USER_MB` (2000).
 
 **Search:** type `tag:python is:unread after:7d`, `"exact phrase"`, `-word` or `rust or go` in the search box (the `?` button lists everything). Save a search as a *smart list* to keep it in the sidebar.

@@ -1,7 +1,9 @@
 // Right column: everything about the selected bookmark.
 import { ai, summarizeBookmark, tagBookmarks } from "./ai.js";
 import { api } from "./api.js";
+import { removeCopy, saveCopy } from "./archive.js";
 import { favTile, openBookmark, tagChip } from "./bm.js";
+import { openReader } from "./reader.js";
 import { KIND_LABEL, fileUrl, fmtSize } from "./files.js";
 import { bookmarkDialog, confirmBox, moveDialog } from "./dialogs.js";
 import { canEdit, removeBookmarks, saveBookmark, state, usageOf } from "./state.js";
@@ -54,6 +56,17 @@ export function renderDetail(root) {
     await summarizeBookmark(b.id);
   } }, icon("refresh", 13), b.summary ? "Re-summarise" : "Summarise with AI") : null;
 
+  const copyBtn = (b.kind || "link") === "link" && /^https?:/i.test(b.url) ? (() => {
+    const busy = (btn, text, job) => async () => { btn.disabled = true; btn.textContent = text; await job(); };
+    const open = b.archived_at ? h("button", { class: "btn sm primary", type: "button", onclick: () => openReader(b, { canHighlight: true }) }, icon("book", 13), "Reader view") : null;
+    const save = editable ? h("button", { class: "btn sm", type: "button" }, icon("refresh", 13), b.archived_at ? "Refresh copy" : "Save readable copy") : null;
+    if (save) save.onclick = busy(save, "Saving…", () => saveCopy(b.id));
+    const drop = editable && b.archived_at ? h("button", { class: "btn sm", type: "button", onclick: () => removeCopy(b.id) }, "Remove copy") : null;
+    return h("div", { class: "detail-section" }, h("h4", {}, "Reader copy"),
+      b.archived_at ? h("div", { class: "muted" }, `Saved ${fmtDateTime(b.archived_at)}. Readable even if the page disappears.`) : h("span", { class: "muted" }, "Keep the text of this page on your server and highlight passages."),
+      h("div", { class: "detail-acts" }, open, save, drop));
+  })() : null;
+
   setChildren(root,
     h("div", { class: "detail-head" },
       favTile(b, true),
@@ -77,6 +90,7 @@ export function renderDetail(root) {
     b.kind === "image" && b.file_name ? h("div", { class: "detail-section" }, h("img", { class: "preview", src: fileUrl(b.id), alt: b.title || "", loading: "lazy" })) : null,
     b.image ? h("div", { class: "detail-section" }, h("img", { class: "preview", src: b.image, alt: "", loading: "lazy", referrerpolicy: "no-referrer", onerror: (e) => e.target.remove() })) : null,
     b.description ? h("div", { class: "detail-section" }, h("h4", {}, "Description"), h("div", {}, b.description)) : null,
+    copyBtn,
     b.summary || sumBtn ? h("div", { class: "detail-section" }, h("h4", {}, "Summary"),
       b.summary ? h("div", { class: "summary-text" }, b.summary) : h("span", { class: "muted" }, "No summary yet"),
       h("div", { class: "detail-acts" }, sumBtn,

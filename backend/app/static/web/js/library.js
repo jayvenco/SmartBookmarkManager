@@ -135,6 +135,7 @@ function cardEl(b) {
     h("div", { class: "card-foot" },
       catName ? h("span", { class: "ellipsis", style: { maxWidth: "90px" }, title: catName }, icon("folder", 12), " ", catName) : null,
       b.scope === "global" ? h("span", { title: "Global" }, icon("globe", 12)) : null,
+      b.archived_at ? h("span", { title: "Readable copy saved" }, icon("book", 12)) : null,
       h("span", {}, fmtDate(b.created_at)),
       usage.count ? h("span", { title: "Times opened" }, `${usage.count}×`) : null,
       h("span", { class: "acts" },

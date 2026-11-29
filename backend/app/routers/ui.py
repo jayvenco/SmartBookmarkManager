@@ -2,6 +2,7 @@
 
 import re
 import time
+import uuid
 from typing import Literal
 
 from pathlib import Path
@@ -14,10 +15,10 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..deps import COOKIE_NAME, ui_admin, ui_user, ui_user_allow_change
-from ..models import Board, Bookmark, Collection, Meta, Token, Usage, User
+from ..models import Board, Bookmark, Collection, Highlight, Meta, Token, Usage, User
 from ..schemas import ChangePasswordIn, LoginIn, SyncIn
 from ..security import SESSION_TTL, hash_password, hash_token, new_token, sign_session, verify_password
-from ..services import ai, fetcher, files
+from ..services import ai, archive, fetcher, files
 from ..services import sync as sync_service
 from ..services.search import index_bookmark, search_bookmarks, unindex_bookmark
 from ..services.sync import next_rev
@@ -127,6 +128,7 @@ def web_pull(since: int = 0, user: User = Depends(ui_user), db: Session = Depend
 def web_push(body: SyncIn, background: BackgroundTasks, user: User = Depends(ui_user), db: Session = Depends(get_db)):
     created: list[str] = []
     result = sync_service.sync(db, user, body, created)
+    archive.schedule_auto_archive(background, user, created)  # first: the AI then reads the saved text
     ai.schedule_auto_tag(background, db, user, created)
     return result
 
@@ -247,10 +249,12 @@ def delete_user(user_id: int, admin: User = Depends(ui_admin), db: Session = Dep
     for bid in db.scalars(select(Bookmark.id).where(Bookmark.owner_id == u.id)):
         unindex_bookmark(db, bid)
         files.remove(bid)
+        files.remove_archive(bid)
     db.execute(delete(Bookmark).where(Bookmark.owner_id == u.id))
     db.execute(delete(Collection).where(Collection.owner_id == u.id))
     db.execute(delete(Board).where(Board.owner_id == u.id))
     db.execute(delete(Usage).where(Usage.user_id == u.id))
+    db.execute(delete(Highlight).where(Highlight.user_id == u.id))
     db.execute(delete(Token).where(Token.user_id == u.id))
     db.delete(u)
     db.commit()
@@ -482,3 +486,112 @@ def download_file(bid: str, user: User = Depends(ui_user), db: Session = Depends
     if bm.file_mime.startswith("image/"):
         headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
     return FileResponse(path, media_type=bm.file_mime, filename=bm.file_name, content_disposition_type="inline", headers=headers)
+
+
+# --- reader copies, highlights and preferences ------------------------------
+
+@router.get("/prefs")
+def get_prefs(user: User = Depends(ui_user)):
+    return {"auto_archive": bool((user.settings or {}).get("auto_archive"))}
+
+
+@router.put("/prefs")
+def put_prefs(body: dict, user: User = Depends(ui_user), db: Session = Depends(get_db)):
+    if "auto_archive" in body:
+        user.settings = {**(user.settings or {}), "auto_archive": bool(body["auto_archive"])}
+        db.commit()
+    return get_prefs(user)
+
+
+def _readable(bm: Bookmark | None, user: User) -> bool:
+    return bm is not None and not bm.deleted and (bm.owner_id == user.id or bm.scope == "global")
+
+
+@router.post("/bookmarks/{bid}/archive")
+def make_archive(bid: str, user: User = Depends(ui_user), db: Session = Depends(get_db)):
+    """Save (or refresh) the readable copy of a link you may edit."""
+    bm = db.get(Bookmark, bid)
+    if not _editable(bm, user):
+        raise HTTPException(404, "not_found")
+    now = time.time()
+    recent = [t for t in _FETCHES.get(user.id, []) if now - t < 60]
+    if len(recent) >= 20:
+        raise HTTPException(429, "too_many_requests")
+    _FETCHES[user.id] = recent + [now]
+    try:
+        return {"ok": True, "archived_at": archive.archive_bookmark(db, bm)}
+    except archive.ArchiveError as e:
+        db.rollback()
+        return {"ok": False, "error": str(e)}
+
+
+@router.get("/bookmarks/{bid}/archive")
+def read_archive(bid: str, user: User = Depends(ui_user), db: Session = Depends(get_db)):
+    bm = db.get(Bookmark, bid)
+    data = archive.load_archive(bid) if _readable(bm, user) and bm.archived_at else None
+    if data is None:
+        raise HTTPException(404, "not_found")
+    return data
+
+
+@router.delete("/bookmarks/{bid}/archive")
+def delete_archive(bid: str, user: User = Depends(ui_user), db: Session = Depends(get_db)):
+    bm = db.get(Bookmark, bid)
+    if not _editable(bm, user):
+        raise HTTPException(404, "not_found")
+    archive.remove_archive(db, bm)
+    return {"ok": True}
+
+
+class HighlightIn(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
+    note: str = Field(default="", max_length=2000)
+
+
+class HighlightPatch(BaseModel):
+    note: str = Field(max_length=2000)
+
+
+def _hl(h: Highlight) -> dict:
+    return {"id": h.id, "bookmark_id": h.bookmark_id, "text": h.text, "note": h.note, "created_at": h.created_at}
+
+
+@router.get("/bookmarks/{bid}/highlights")
+def list_highlights(bid: str, user: User = Depends(ui_user), db: Session = Depends(get_db)):
+    if not _readable(db.get(Bookmark, bid), user):
+        raise HTTPException(404, "not_found")
+    rows = db.scalars(select(Highlight).where(Highlight.user_id == user.id, Highlight.bookmark_id == bid).order_by(Highlight.created_at))
+    return {"highlights": [_hl(h) for h in rows]}
+
+
+@router.post("/bookmarks/{bid}/highlights")
+def add_highlight(bid: str, body: HighlightIn, user: User = Depends(ui_user), db: Session = Depends(get_db)):
+    if not _readable(db.get(Bookmark, bid), user):
+        raise HTTPException(404, "not_found")
+    count = db.scalar(select(func.count()).select_from(Highlight).where(Highlight.user_id == user.id, Highlight.bookmark_id == bid)) or 0
+    if count >= 200:
+        raise HTTPException(409, "too_many_highlights")
+    row = Highlight(id=uuid.uuid4().hex, user_id=user.id, bookmark_id=bid, text=" ".join(body.text.split()), note=body.note.strip(), created_at=int(time.time() * 1000))
+    db.add(row)
+    db.commit()
+    return _hl(row)
+
+
+@router.patch("/highlights/{hid}")
+def edit_highlight(hid: str, body: HighlightPatch, user: User = Depends(ui_user), db: Session = Depends(get_db)):
+    row = db.get(Highlight, hid)
+    if row is None or row.user_id != user.id:
+        raise HTTPException(404, "not_found")
+    row.note = body.note.strip()
+    db.commit()
+    return _hl(row)
+
+
+@router.delete("/highlights/{hid}")
+def delete_highlight(hid: str, user: User = Depends(ui_user), db: Session = Depends(get_db)):
+    row = db.get(Highlight, hid)
+    if row is None or row.user_id != user.id:
+        raise HTTPException(404, "not_found")
+    db.delete(row)
+    db.commit()
+    return {"ok": True}

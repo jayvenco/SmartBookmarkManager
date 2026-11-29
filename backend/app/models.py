@@ -85,6 +85,7 @@ class Bookmark(Base):
     file_name: Mapped[str] = mapped_column(Text, default="")  # uploaded file (server-managed)
     file_mime: Mapped[str] = mapped_column(String(100), default="")
     file_size: Mapped[int] = mapped_column(Integer, default=0)
+    archived_at: Mapped[int] = mapped_column(BigInteger, default=0)  # reader copy saved (server-managed)
     summary: Mapped[str] = mapped_column(Text, default="")  # AI summary (server-managed)
     content_text: Mapped[str] = mapped_column(Text, default="")  # filled by the AI phase
     created_at: Mapped[int] = mapped_column(BigInteger, default=0)
@@ -102,3 +103,15 @@ class Usage(Base):
     open_count: Mapped[int] = mapped_column(Integer, default=0)
     last_opened_at: Mapped[int] = mapped_column(BigInteger, default=0)
     rev: Mapped[int] = mapped_column(Integer, index=True, default=0)
+
+
+class Highlight(Base):
+    """A passage a user marked in the reader copy of a bookmark (per user, also for global bookmarks)."""
+
+    __tablename__ = "highlights"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    bookmark_id: Mapped[str] = mapped_column(String(64), index=True)
+    text: Mapped[str] = mapped_column(Text, default="")
+    note: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[int] = mapped_column(BigInteger, default=0)
