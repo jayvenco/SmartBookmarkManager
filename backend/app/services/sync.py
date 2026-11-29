@@ -5,11 +5,12 @@ from sqlalchemy.orm import Session
 
 from ..models import Board, Bookmark, Collection, Usage, User
 from ..schemas import SyncIn, UsageIn
+from . import files
 from .search import index_bookmark
 
 # Fields a client may set. Only fields the client actually sent are applied, so an older
 # client that does not know a field never wipes it.
-BOOKMARK_FIELDS = ("url", "title", "description", "notes", "favicon", "image", "collection_id", "status", "tags", "starred", "pinned", "boards")
+BOOKMARK_FIELDS = ("url", "title", "description", "notes", "favicon", "image", "collection_id", "status", "tags", "starred", "pinned", "boards", "kind")
 COLLECTION_FIELDS = ("name", "parent_id")
 BOARD_FIELDS = ("name", "emoji", "color")
 
@@ -90,6 +91,10 @@ def serialize_bookmark(b: Bookmark) -> dict:
         "boards": b.boards or [],
         "ai_tags": b.ai_tags or [],
         "summary": b.summary or "",
+        "kind": b.kind or "link",
+        "file_name": b.file_name or "",
+        "file_mime": b.file_mime or "",
+        "file_size": b.file_size or 0,
         "created_at": b.created_at,
         "updated_at": b.updated_at,
         "deleted": b.deleted,
@@ -126,7 +131,7 @@ def serialize_board(b: Board) -> dict:
     }
 
 
-def sync(db: Session, user: User, payload: SyncIn, created: list | None = None) -> dict:
+def sync(db: Session, user: User, payload: SyncIn, created: list | None = None, links_only: bool = False) -> dict:
     """`created`, when given, receives the ids of new bookmarks (the AI decides what each one still needs)."""
     rejected: list[dict] = []
     touched = {"bookmark": set(), "collection": set(), "board": set(), "usage": set()}
@@ -153,6 +158,9 @@ def sync(db: Session, user: User, payload: SyncIn, created: list | None = None) 
             elif status == "ok" and kind == "bookmark":
                 if "tags" in inc.model_fields_set:  # AI tags the user removed are no longer AI tags
                     row.ai_tags = [t for t in (row.ai_tags or []) if t in (row.tags or [])]
+                if row.deleted and row.file_name:
+                    files.remove(row.id)
+                    row.file_name, row.file_mime, row.file_size = "", "", 0
                 if created is not None and is_new and not inc.deleted:
                     created.append(inc.id)
                 db.flush()
@@ -162,10 +170,10 @@ def sync(db: Session, user: User, payload: SyncIn, created: list | None = None) 
             touched["usage"].add(inc.bookmark_id)
     db.commit()
 
-    return pull(db, user, payload.since, touched, rejected)
+    return pull(db, user, payload.since, touched, rejected, links_only)
 
 
-def pull(db: Session, user: User, since: int, touched: dict | None = None, rejected: list[dict] | None = None) -> dict:
+def pull(db: Session, user: User, since: int, touched: dict | None = None, rejected: list[dict] | None = None, links_only: bool = False) -> dict:
     touched = touched or {}
     # Read the cursor first: anything committed later gets a higher rev and is
     # picked up by the next pull.
@@ -178,7 +186,10 @@ def pull(db: Session, user: User, since: int, touched: dict | None = None, rejec
         return cond
 
     visible = lambda m: or_(m.owner_id == user.id, m.scope == "global")  # noqa: E731
-    bookmarks = db.scalars(select(Bookmark).where(visible(Bookmark), select_rows(Bookmark, "bookmark", Bookmark.id))).all()
+    cond = visible(Bookmark) & select_rows(Bookmark, "bookmark", Bookmark.id)
+    if links_only:  # the browser extension only understands links
+        cond = cond & (Bookmark.kind == "link")
+    bookmarks = db.scalars(select(Bookmark).where(cond)).all()
     collections = db.scalars(select(Collection).where(visible(Collection), select_rows(Collection, "collection", Collection.id))).all()
     boards = db.scalars(select(Board).where(visible(Board), select_rows(Board, "board", Board.id))).all()
     usage = db.scalars(select(Usage).where(Usage.user_id == user.id, select_rows(Usage, "usage", Usage.bookmark_id))).all()

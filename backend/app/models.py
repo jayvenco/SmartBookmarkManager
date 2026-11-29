@@ -81,6 +81,10 @@ class Bookmark(Base):
     image: Mapped[str] = mapped_column(Text, default="")
     boards: Mapped[list] = mapped_column(JSON, default=list)  # ids of boards (UI: "collections")
     ai_tags: Mapped[list] = mapped_column(JSON, default=list)  # subset of `tags` added by the AI (server-managed)
+    kind: Mapped[str] = mapped_column(String(8), default="link")  # link | note | image | pdf
+    file_name: Mapped[str] = mapped_column(Text, default="")  # uploaded file (server-managed)
+    file_mime: Mapped[str] = mapped_column(String(100), default="")
+    file_size: Mapped[int] = mapped_column(Integer, default=0)
     summary: Mapped[str] = mapped_column(Text, default="")  # AI summary (server-managed)
     content_text: Mapped[str] = mapped_column(Text, default="")  # filled by the AI phase
     created_at: Mapped[int] = mapped_column(BigInteger, default=0)

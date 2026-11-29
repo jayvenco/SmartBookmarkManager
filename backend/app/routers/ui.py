@@ -9,7 +9,7 @@ from pathlib import Path
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
@@ -17,9 +17,9 @@ from ..deps import COOKIE_NAME, ui_admin, ui_user, ui_user_allow_change
 from ..models import Board, Bookmark, Collection, Meta, Token, Usage, User
 from ..schemas import ChangePasswordIn, LoginIn, SyncIn
 from ..security import SESSION_TTL, hash_password, hash_token, new_token, sign_session, verify_password
-from ..services import ai, fetcher
+from ..services import ai, fetcher, files
 from ..services import sync as sync_service
-from ..services.search import search_bookmarks, unindex_bookmark
+from ..services.search import index_bookmark, search_bookmarks, unindex_bookmark
 from ..services.sync import next_rev
 from .api import _fail, _throttle, user_info
 
@@ -246,6 +246,7 @@ def delete_user(user_id: int, admin: User = Depends(ui_admin), db: Session = Dep
             row.rev = rev
     for bid in db.scalars(select(Bookmark.id).where(Bookmark.owner_id == u.id)):
         unindex_bookmark(db, bid)
+        files.remove(bid)
     db.execute(delete(Bookmark).where(Bookmark.owner_id == u.id))
     db.execute(delete(Collection).where(Collection.owner_id == u.id))
     db.execute(delete(Board).where(Board.owner_id == u.id))
@@ -429,3 +430,55 @@ def put_smart_lists(body: SmartListsIn, user: User = Depends(ui_user), db: Sessi
     user.settings = {**(user.settings or {}), "smart_lists": [item.model_dump() for item in body.lists]}
     db.commit()
     return {"lists": user.settings["smart_lists"]}
+
+
+# --- notes and uploaded files ----------------------------------------------
+
+def _editable(bm: Bookmark | None, user: User) -> bool:
+    return bm is not None and not bm.deleted and (bm.owner_id == user.id or (bm.scope == "global" and user.role == "admin"))
+
+
+@router.put("/bookmarks/{bid}/file")
+async def upload_file(bid: str, request: Request, name: str = Query(default="", max_length=200), user: User = Depends(ui_user), db: Session = Depends(get_db)):
+    """Attach an image (png, jpeg, gif, webp) or a PDF to a bookmark the client has already synced."""
+    bm = db.get(Bookmark, bid)
+    if not _editable(bm, user):
+        raise HTTPException(404, "not_found")
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > files.MAX_FILE_BYTES:
+        raise HTTPException(413, "file_too_large")
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > files.MAX_FILE_BYTES:
+            raise HTTPException(413, "file_too_large")
+    kind = files.sniff(bytes(data[:16]))
+    if not data or kind is None:
+        raise HTTPException(415, "unsupported_file")
+    used = db.scalar(select(func.coalesce(func.sum(Bookmark.file_size), 0)).where(Bookmark.owner_id == user.id, Bookmark.deleted.is_(False))) or 0
+    if used - (bm.file_size or 0) + len(data) > files.MAX_USER_BYTES:
+        raise HTTPException(413, "quota_exceeded")
+    files.save(bid, bytes(data))
+    bm.kind, bm.file_mime = kind
+    bm.file_name, bm.file_size = files.safe_name(name) or "file", len(data)
+    if not bm.url.startswith("sbm:"):
+        bm.url = f"sbm://file/{bid}"
+    bm.title = bm.title or bm.file_name
+    bm.updated_at = max(int(time.time() * 1000), (bm.updated_at or 0) + 1)
+    bm.rev = next_rev(db)
+    db.flush()
+    index_bookmark(db, bm)
+    db.commit()
+    return {"ok": True, "kind": bm.kind, "file_name": bm.file_name, "file_mime": bm.file_mime, "file_size": bm.file_size}
+
+
+@router.get("/bookmarks/{bid}/file")
+def download_file(bid: str, user: User = Depends(ui_user), db: Session = Depends(get_db)):
+    bm = db.get(Bookmark, bid)
+    path = files.path_for(bid)
+    if bm is None or bm.deleted or not bm.file_name or path is None or not path.is_file() or not (bm.owner_id == user.id or bm.scope == "global"):
+        raise HTTPException(404, "not_found")
+    headers = {"X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=3600"}
+    if bm.file_mime.startswith("image/"):
+        headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+    return FileResponse(path, media_type=bm.file_mime, filename=bm.file_name, content_disposition_type="inline", headers=headers)

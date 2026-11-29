@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0 (unreleased)
+
+Phase C1: notes, images and PDFs.
+
+- New bookmark kinds next to links: **notes** (text, searchable), **images** (PNG, JPEG, GIF, WebP) and **PDFs**. Create them with *Note* and *File* in the library toolbar. Images show a thumbnail; files open in a new tab.
+- Files live in `data/files/`. The type is checked from the file's own bytes (SVG is refused), limits: `SBM_MAX_UPLOAD_MB` (default 25) per file and `SBM_MAX_USER_MB` (default 2000) per user. Files are removed when the bookmark is deleted.
+- `type:note|image|pdf|link` search filter. Notes and files are web-app only: the browser extension keeps seeing links only.
+- The server now tells browsers to revalidate the web app files, so an update never runs stale JavaScript.
+- Startup migration no longer fails when two processes add a column at the same moment.
+
 ## 0.4.0 (unreleased)
 
 Phase B2: search language and smart lists.

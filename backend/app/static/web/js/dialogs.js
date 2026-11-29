@@ -1,9 +1,10 @@
 import { api } from "./api.js";
 import { chipInput } from "./chips.js";
+import { ACCEPT, MAX_UPLOAD_MB, UPLOAD_ERRORS, kindOfFile, uploadFile } from "./files.js";
 import { HELP } from "./query.js";
 import { newSmartId, saveSmart, smart } from "./smartlists.js";
 import {
-  addToBoard, canEdit, categoryAndDescendants, categoryTree, findByUrl, removeBookmarks, removeBoard,
+  addToBoard, canEdit, pull, categoryAndDescendants, categoryTree, findByUrl, removeBookmarks, removeBoard,
   removeCategory, saveBoard, saveBookmark, saveCategory, state, updateBookmarks,
 } from "./state.js";
 import { h, looksLikeUrl, normalizeUrl, toast } from "./utils.js";
@@ -53,8 +54,13 @@ export function allTagNames() {
 }
 
 // ---------- bookmark ----------
-export function bookmarkDialog({ existing = null, url = "" } = {}) {
+export function bookmarkDialog({ existing = null, url = "", kind: wanted = "link" } = {}) {
+  const kind = existing?.kind || wanted;
+  if (!existing && kind === "image") return fileDialog();
   return openModal((close) => {
+    const isLink = kind === "link";
+    const isNote = kind === "note";
+    const newId = existing?.id || crypto.randomUUID();
     const editable = existing ? canEdit(existing) : true;
     let image = existing?.image || "";
     let favicon = existing?.favicon || "";
@@ -62,7 +68,7 @@ export function bookmarkDialog({ existing = null, url = "" } = {}) {
     const urlIn = h("input", { value: existing?.url || url, placeholder: "https://…", required: true });
     const title = h("input", { value: existing?.title || "", placeholder: "Title" });
     const desc = h("textarea", { rows: 2, placeholder: "Short description" }, existing?.description || "");
-    const notes = h("textarea", { rows: 3, placeholder: "Your notes" }, existing?.notes || "");
+    const notes = h("textarea", { rows: isNote ? 10 : 3, placeholder: isNote ? "Write your note…" : "Your notes" }, existing?.notes || "");
     const chips = chipInput({ initial: existing?.tags || [], suggestions: allTagNames(), onEnterEmpty: () => form.requestSubmit() });
     const cat = h("select", {});
     categoryOptions(cat, existing?.collection_id);
@@ -120,25 +126,28 @@ export function bookmarkDialog({ existing = null, url = "" } = {}) {
 
     const form = h("form", { class: "modal-body", onsubmit: (e) => {
       e.preventDefault();
-      const raw = looksLikeUrl(urlIn.value) || urlIn.value.trim();
-      if (!/^(https?|ftp|file|edge|chrome):\/\/\S+/i.test(raw)) { err.textContent = "Enter a valid URL."; return; }
+      const raw = isLink ? looksLikeUrl(urlIn.value) || urlIn.value.trim() : existing?.url || `sbm://note/${newId}`;
+      if (isLink && !/^(https?|ftp|file|edge|chrome):\/\/\S+/i.test(raw)) { err.textContent = "Enter a valid URL."; return; }
+      if (!isLink && !title.value.trim() && !notes.value.trim()) { err.textContent = "Give the " + (isNote ? "note" : "bookmark") + " a title or some text."; return; }
       const patch = {
-        url: raw, title: title.value.trim() || raw, description: desc.value.trim(), notes: notes.value.trim(),
+        ...(existing ? {} : { id: newId, kind }),
+        url: raw, title: title.value.trim() || (isLink ? raw : notes.value.trim().split("\n")[0].slice(0, 80)), description: desc.value.trim(), notes: notes.value.trim(),
         tags: chips.get(), collection_id: cat.value || null, status: status.value, starred: starred.checked, pinned: pinned.checked,
         boards: boardChecks.filter((b) => b.box.checked).map((b) => b.id), image, favicon,
       };
       if (isAdmin() && (!existing || existing.owner_id === state.user.id)) patch.scope = global.checked ? "global" : "private";
       close(saveBookmark(patch, existing));
     } },
-      h("h3", {}, existing ? (editable ? "Edit bookmark" : "Bookmark (read-only)") : "New bookmark"),
-      field("URL", h("div", { class: "row2", style: { gridTemplateColumns: "1fr auto" } }, urlIn, fetchBtn)),
-      dupe,
+      h("h3", {}, existing ? (editable ? "Edit " + (isNote ? "note" : "bookmark") : "Bookmark (read-only)") : isNote ? "New note" : "New bookmark"),
+      existing ? null : newTypeSwitch(kind, close),
+      isLink ? field("URL", h("div", { class: "row2", style: { gridTemplateColumns: "1fr auto" } }, urlIn, fetchBtn)) : null,
+      isLink ? dupe : null,
       field("Title", title),
-      field("Description", desc),
+      isNote ? null : field("Description", desc),
       field("Tags", chips.el),
       h("div", { class: "row2" }, field("Category", cat), field("Status", status)),
       boardChecks.length ? field("Collections", h("div", { class: "checklist" }, boardChecks.map((b) => b.el))) : null,
-      field("Notes", notes),
+      field(isNote ? "Note" : "Notes", notes),
       h("div", { class: "row2" },
         h("label", { class: "check" }, starred, "Starred"),
         h("label", { class: "check" }, pinned, "Pinned")),
@@ -153,7 +162,62 @@ export function bookmarkDialog({ existing = null, url = "" } = {}) {
         h("button", { class: "btn", type: "button", onclick: () => close() }, "Cancel"),
         editable ? h("button", { class: "btn primary", type: "submit" }, "Save") : null));
     if (!editable) form.querySelectorAll("input, select, textarea, button:not(.btn)").forEach((el) => (el.disabled = true));
-    setTimeout(() => (existing ? title : urlIn.value ? title : urlIn).focus(), 30);
+    setTimeout(() => (existing || !isLink ? title : urlIn.value ? title : urlIn).focus(), 30);
+    return form;
+  });
+}
+
+// Link | Note | File switch at the top of the "new" dialogs.
+function newTypeSwitch(active, close) {
+  const go = (kind) => { close(null); setTimeout(() => (kind === "image" ? fileDialog() : bookmarkDialog({ kind })), 0); };
+  return h("div", { class: "seg" }, [["link", "Link"], ["note", "Note"], ["image", "File"]].map(([k, label]) =>
+    h("button", { type: "button", class: active === k || (active === "pdf" && k === "image") ? "active" : "", onclick: () => k !== active && go(k) }, label)));
+}
+
+// ---------- upload an image or PDF ----------
+export function fileDialog({ file = null } = {}) {
+  return openModal((close) => {
+    const input = h("input", { type: "file", accept: ACCEPT, required: true });
+    const title = h("input", { placeholder: "Title (defaults to the file name)" });
+    const chips = chipInput({ initial: [], suggestions: allTagNames(), onEnterEmpty: () => form.requestSubmit() });
+    const cat = h("select", {});
+    categoryOptions(cat, null);
+    const notes = h("textarea", { rows: 2, placeholder: "Your notes" });
+    const err = h("div", { class: "err" });
+    const submit = h("button", { class: "btn primary", type: "submit" }, "Upload");
+    const pick = (f) => { if (f) { if (!title.value) title.value = f.name.replace(/\.[^.]+$/, ""); } };
+    input.addEventListener("change", () => pick(input.files[0]));
+    if (file) { const dt = new DataTransfer(); dt.items.add(file); input.files = dt.files; pick(file); }
+    const form = h("form", { class: "modal-body", onsubmit: async (e) => {
+      e.preventDefault();
+      const f = input.files[0];
+      if (!f) return;
+      if (f.size > MAX_UPLOAD_MB * 1048576) { err.textContent = UPLOAD_ERRORS.file_too_large; return; }
+      submit.disabled = true;
+      submit.textContent = "Uploading…";
+      const id = crypto.randomUUID();
+      saveBookmark({ id, kind: kindOfFile(f), url: `sbm://file/${id}`, title: title.value.trim() || f.name, tags: chips.get(), collection_id: cat.value || null, notes: notes.value.trim() });
+      try {
+        await uploadFile(id, f);
+        await pull();
+        toast("File saved");
+        close(id);
+      } catch (ex) {
+        removeBookmarks([id]);
+        err.textContent = UPLOAD_ERRORS[ex.detail] || "Upload failed (" + (ex.detail || ex.message) + ").";
+        submit.disabled = false;
+        submit.textContent = "Upload";
+      }
+    } },
+      h("h3", {}, "New file"),
+      newTypeSwitch("image", close),
+      field("Image or PDF (up to " + MAX_UPLOAD_MB + " MB)", input),
+      field("Title", title),
+      field("Tags", chips.el),
+      field("Category", cat),
+      field("Notes", notes),
+      err,
+      h("div", { class: "modal-actions" }, h("span", { class: "spacer" }), h("button", { class: "btn", type: "button", onclick: () => close() }, "Cancel"), submit));
     return form;
   });
 }

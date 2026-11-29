@@ -54,6 +54,10 @@ The web app uses the same engine through cookie-authenticated `GET/POST /ui/sync
 
 Cookie-only: `GET /ui/extension.zip` downloads the browser extension (used by the web app's Settings).
 
+## Notes and files (cookie-only, web UI)
+
+Bookmarks have `kind`: `link` (default), `note`, `image` or `pdf`. Notes and files use a `sbm://note/<id>` or `sbm://file/<id>` URL. `PUT /ui/bookmarks/{id}/file?name=...` uploads the raw bytes for an already synced bookmark (415 `unsupported_file`, 413 `file_too_large` or `quota_exceeded`); `GET /ui/bookmarks/{id}/file` downloads it. `file_name`, `file_mime`, `file_size` are read-only in sync. `/api/v1/sync` (extension) returns links only.
+
 ## Search and smart lists (cookie-only, web UI)
 
 `GET /ui/search?q=` returns `{ids}` of full-text matches (title, url, notes, tags, page text, summary) visible to the user. `GET/PUT /ui/smart-lists` read and replace the user's saved searches (`{lists: [{id, name, query}]}`, max 50). The filter language itself is evaluated in the web app, see the `?` help there.

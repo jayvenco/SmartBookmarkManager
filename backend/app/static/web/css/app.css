@@ -206,3 +206,6 @@ dialog.modal::backdrop { background: rgba(0, 0, 0, .55); backdrop-filter: blur(3
 .toolbar .filter input { padding-right: 30px; }
 .toolbar .filter .icon-btn { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; }
 .summary-text { font-size: 13px; line-height: 1.5; color: var(--text); background: var(--card); border-left: 3px solid var(--accent); padding: 8px 10px; border-radius: 6px; margin-bottom: 6px; }
+.card-thumb { width: 100%; max-height: 160px; object-fit: cover; border-radius: 8px; background: var(--card); }
+.fav svg { width: 18px; height: 18px; }
+.seg button { padding: 4px 12px; }

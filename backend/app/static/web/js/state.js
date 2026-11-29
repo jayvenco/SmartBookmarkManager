@@ -21,7 +21,7 @@ export const emit = (evt, payload) => (listeners[evt] || []).forEach((fn) => fn(
 // Changes not yet confirmed by the server.
 const dirty = { bookmarks: new Map(), collections: new Map(), boards: new Map(), usage: new Map() };
 
-const B_FIELDS = ["id", "url", "title", "description", "notes", "favicon", "image", "collection_id", "status", "tags", "starred", "pinned", "boards", "scope", "created_at", "updated_at", "deleted"];
+const B_FIELDS = ["id", "url", "title", "description", "notes", "favicon", "image", "collection_id", "status", "tags", "starred", "pinned", "boards", "kind", "scope", "created_at", "updated_at", "deleted"];
 const C_FIELDS = ["id", "name", "parent_id", "scope", "created_at", "updated_at", "deleted"];
 const D_FIELDS = ["id", "name", "emoji", "color", "scope", "created_at", "updated_at", "deleted"];
 const pick = (obj, fields) => Object.fromEntries(fields.map((f) => [f, obj[f]]));
@@ -151,7 +151,7 @@ export function newBookmark(fields) {
   const now = Date.now();
   return {
     id: crypto.randomUUID(), owner_id: state.user.id, scope: "private", url: "", title: "", description: "", notes: "",
-    favicon: "", image: "", collection_id: null, status: "unread", tags: [], starred: false, pinned: false, boards: [],
+    favicon: "", image: "", kind: "link", collection_id: null, status: "unread", tags: [], starred: false, pinned: false, boards: [],
     created_at: now, updated_at: now, deleted: false, ...fields,
   };
 }

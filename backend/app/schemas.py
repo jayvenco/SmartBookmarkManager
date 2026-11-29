@@ -5,7 +5,7 @@ from urllib.parse import urlparse
 from pydantic import BaseModel, Field, field_validator
 
 ID_PATTERN = r"^[A-Za-z0-9-]{8,64}$"
-ALLOWED_SCHEMES = {"http", "https", "ftp", "file", "edge", "chrome"}
+ALLOWED_SCHEMES = {"http", "https", "ftp", "file", "edge", "chrome", "sbm"}  # sbm: = notes and uploaded files
 Status = Literal["unread", "reading", "read", "archived", "dead"]
 Scope = Literal["private", "global"]
 HTTP_SCHEMES = {"http", "https"}
@@ -43,6 +43,7 @@ class BookmarkIn(BaseModel):
     pinned: bool = False
     boards: list[str] = Field(default_factory=list, max_length=100)
     scope: Scope = "private"
+    kind: Literal["link", "note", "image", "pdf"] = "link"
     created_at: int = 0
     updated_at: int = 0
     deleted: bool = False

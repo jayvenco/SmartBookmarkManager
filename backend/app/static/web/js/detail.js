@@ -2,6 +2,7 @@
 import { ai, summarizeBookmark, tagBookmarks } from "./ai.js";
 import { api } from "./api.js";
 import { favTile, openBookmark, tagChip } from "./bm.js";
+import { KIND_LABEL, fileUrl, fmtSize } from "./files.js";
 import { bookmarkDialog, confirmBox, moveDialog } from "./dialogs.js";
 import { canEdit, removeBookmarks, saveBookmark, state, usageOf } from "./state.js";
 import { domainOf, fmtDate, fmtDateTime, h, icon, setChildren, toast } from "./utils.js";
@@ -58,11 +59,13 @@ export function renderDetail(root) {
       favTile(b, true),
       h("div", { class: "grow" },
         h("h2", {}, b.title || b.url),
-        h("a", { href: b.url, target: "_blank", rel: "noopener noreferrer", class: "ellipsis", style: { display: "block" }, onclick: (e) => { if (/^https?:/i.test(b.url)) { e.preventDefault(); openBookmark(b); } } }, domainOf(b.url) || b.url)),
+        (b.kind || "link") === "link"
+          ? h("a", { href: b.url, target: "_blank", rel: "noopener noreferrer", class: "ellipsis", style: { display: "block" }, onclick: (e) => { if (/^https?:/i.test(b.url)) { e.preventDefault(); openBookmark(b); } } }, domainOf(b.url) || b.url)
+          : h("div", { class: "muted ellipsis" }, KIND_LABEL[b.kind] + (b.file_name ? ` · ${b.file_name} · ${fmtSize(b.file_size)}` : ""))),
       h("button", { class: "icon-btn", type: "button", title: "Close", onclick: () => setView({ detail: false }) }, icon("x"))),
     owner ? h("div", { class: "note" }, `Global bookmark shared by ${owner}.` + (editable ? "" : " Read-only.")) : null,
     h("div", { class: "detail-acts" },
-      h("button", { class: "btn primary", type: "button", onclick: () => openBookmark(b) || toast("This link type cannot be opened from the web app", "error") }, icon("link"), "Visit"),
+      b.kind === "note" ? null : h("button", { class: "btn primary", type: "button", onclick: () => openBookmark(b) || toast("This link type cannot be opened from the web app", "error") }, icon("link"), (b.kind || "link") === "link" ? "Visit" : "Open"),
       editable ? h("button", { class: "btn", type: "button", onclick: () => bookmarkDialog({ existing: b }) }, icon("edit"), "Edit") : null,
       editable ? h("button", { class: "btn", type: "button", onclick: () => moveDialog([b.id]) }, icon("folder"), "Move") : null,
       h("button", { class: "btn" + (b.starred ? " active" : ""), type: "button", disabled: !editable, onclick: () => saveBookmark({ starred: !b.starred }, b) }, icon("star"), b.starred ? "Starred" : "Star"),
@@ -71,6 +74,7 @@ export function renderDetail(root) {
         if (await confirmBox("Delete bookmark", `"${b.title || b.url}" will be deleted.`)) removeBookmarks([b.id]);
       } }, icon("trash"), "Delete") : null),
     h("div", { class: "detail-section" }, h("h4", {}, "Read status"), status),
+    b.kind === "image" && b.file_name ? h("div", { class: "detail-section" }, h("img", { class: "preview", src: fileUrl(b.id), alt: b.title || "", loading: "lazy" })) : null,
     b.image ? h("div", { class: "detail-section" }, h("img", { class: "preview", src: b.image, alt: "", loading: "lazy", referrerpolicy: "no-referrer", onerror: (e) => e.target.remove() })) : null,
     b.description ? h("div", { class: "detail-section" }, h("h4", {}, "Description"), h("div", {}, b.description)) : null,
     b.summary || sumBtn ? h("div", { class: "detail-section" }, h("h4", {}, "Summary"),
@@ -84,11 +88,11 @@ export function renderDetail(root) {
       h("dl", { class: "kv" },
         h("dt", {}, "Category"), h("dd", {}, cat ? h("a", { href: "#", onclick: (e) => { e.preventDefault(); setView({ mode: "category", category: cat.id }); } }, cat.name) : h("span", { class: "muted" }, "None")),
         h("dt", {}, "Collections"), h("dd", {}, boards.length ? boards.map((x, i) => [i ? ", " : "", h("a", { href: "#", onclick: (e) => { e.preventDefault(); setView({ mode: "board", board: x.id }); } }, `${x.emoji || ""} ${x.name}`.trim())]) : h("span", { class: "muted" }, "None")))),
-    h("div", { class: "detail-section" }, h("h4", {}, "Notes"), notes),
+    h("div", { class: "detail-section" }, h("h4", {}, b.kind === "note" ? "Note" : "Notes"), notes),
     h("div", { class: "detail-section" }, h("h4", {}, "Activity"),
       h("dl", { class: "kv" },
         h("dt", {}, "Opened"), h("dd", {}, usage.count ? `${usage.count}× (last ${fmtDateTime(usage.last)})` : "Not yet"),
         h("dt", {}, "Added"), h("dd", {}, fmtDate(b.created_at)),
         h("dt", {}, "Updated"), h("dd", {}, fmtDateTime(b.updated_at)))),
-    h("div", { class: "detail-section" }, refresh));
+    (b.kind || "link") === "link" ? h("div", { class: "detail-section" }, refresh) : null);
 }

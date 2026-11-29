@@ -49,6 +49,7 @@ export function parseQuery(q) {
     if (!t.key) { g.push({ type: "text", neg: t.neg, value: v }); continue; }
     if (t.key === "is" && IS[v]) { g.push({ type: "fn", neg: t.neg, fn: IS[v] }); if (v === "archived") mentionsArchived = true; }
     else if (t.key === "has" && HAS[v]) g.push({ type: "fn", neg: t.neg, fn: HAS[v] });
+    else if (t.key === "type" && ["link", "note", "image", "pdf"].includes(v)) g.push({ type: "fn", neg: t.neg, fn: (b) => (b.kind || "link") === v });
     else if (t.key === "tag") g.push({ type: "fn", neg: t.neg, fn: (b) => (b.tags || []).some((x) => lc(x) === v || (v.endsWith("*") && lc(x).startsWith(v.slice(0, -1)))) });
     else if (t.key === "cat" || t.key === "category") g.push({ type: "fn", neg: t.neg, fn: (b) => lc(state.categories.get(b.collection_id)?.name).includes(v) });
     else if (t.key === "board" || t.key === "collection") g.push({ type: "fn", neg: t.neg, fn: (b) => (b.boards || []).some((id) => lc(state.boards.get(id)?.name).includes(v)) });
@@ -71,7 +72,7 @@ export function parseQuery(q) {
 
 function hay(b) {
   const cat = state.categories.get(b.collection_id)?.name || "";
-  return `${b.title} ${b.url} ${b.description} ${b.notes} ${b.summary || ""} ${(b.tags || []).join(" ")} ${cat}`.toLowerCase();
+  return `${b.title} ${(b.kind || "link") === "link" ? b.url : b.file_name || ""} ${b.description} ${b.notes} ${b.summary || ""} ${(b.tags || []).join(" ")} ${cat}`.toLowerCase();
 }
 
 /** `contentHits` is an optional array (one Set of ids per group) from the server full-text search. */
@@ -95,6 +96,7 @@ export const matchesQuery = (b, q) => matches(b, parseQuery(q));
 export const HELP = [
   ["tag:python  -tag:old", "has / does not have a tag"],
   ["is:fav  is:unread  is:archived  is:pinned", "state (also is:ai, is:untagged, is:dead, is:global)"],
+  ["type:note  type:pdf  type:image  type:link", "kind of bookmark"],
   ["has:notes  has:summary  has:tags", "has this field filled in"],
   ["cat:dev  board:reading  domain:github.com", "category, collection or website"],
   ["after:2025-01-31  before:2025-12-01  after:7d", "date added (7d, 2w, 3m, 1y = last …)"],

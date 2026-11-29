@@ -93,13 +93,13 @@ def put_settings(body: UserSettings, user: User = Depends(api_user), db: Session
 
 @router.get("/sync")
 def pull(since: int = Query(default=0, ge=0), user: User = Depends(api_user), db: Session = Depends(get_db)):
-    return sync_service.pull(db, user, since)
+    return sync_service.pull(db, user, since, links_only=True)
 
 
 @router.post("/sync")
 def push(body: SyncIn, background: BackgroundTasks, user: User = Depends(api_user), db: Session = Depends(get_db)):
     created: list[str] = []
-    result = sync_service.sync(db, user, body, created)
+    result = sync_service.sync(db, user, body, created, links_only=True)
     ai.schedule_auto_tag(background, db, user, created)
     return result
 

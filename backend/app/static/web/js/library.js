@@ -1,7 +1,8 @@
 // Centre column: filter toolbar, bulk actions and the bookmark cards.
 import { ai, tagBookmarks } from "./ai.js";
 import { favTile, openBookmark, tagChip } from "./bm.js";
-import { bookmarkDialog, boardDialog, confirmBox, moveDialog, searchHelp, smartDialog } from "./dialogs.js";
+import { bookmarkDialog, boardDialog, confirmBox, fileDialog, moveDialog, searchHelp, smartDialog } from "./dialogs.js";
+import { KIND_LABEL, fileUrl, fmtSize } from "./files.js";
 import { openImporter } from "./importer.js";
 import { dnd } from "./sidebar.js";
 import { canEdit, removeBookmarks, removeFromBoard, saveBookmark, state, usageOf } from "./state.js";
@@ -29,6 +30,8 @@ export function initLibrary(root) {
       h("div", { class: "seg" }, gridBtn, listBtn)),
     h("div", { class: "actions-row" },
       h("button", { class: "btn primary", type: "button", onclick: () => bookmarkDialog() }, icon("plus"), "New bookmark"),
+      h("button", { class: "btn", type: "button", onclick: () => bookmarkDialog({ kind: "note" }) }, icon("edit"), "Note"),
+      h("button", { class: "btn", type: "button", onclick: () => fileDialog() }, icon("upload"), "File"),
       selectBtn,
       h("button", { class: "btn", type: "button", onclick: () => openImporter() }, icon("upload"), "Import")),
     results);
@@ -102,6 +105,12 @@ function bulkBar(rows) {
     } }, "Delete"));
 }
 
+function cardSubtitle(b) {
+  if (b.kind === "note") return "Note";
+  if (b.kind === "image" || b.kind === "pdf") return `${KIND_LABEL[b.kind]}${b.file_size ? " · " + fmtSize(b.file_size) : ""}`;
+  return b.url.replace(/^https?:\/\/(www\.)?/, "");
+}
+
 function cardEl(b) {
   const picked = view.picked.has(b.id);
   const usage = usageOf(b.id);
@@ -118,9 +127,10 @@ function cardEl(b) {
       favTile(b),
       h("div", { class: "grow" },
         h("div", { class: "card-title", title: b.title }, b.status === "unread" ? h("span", { class: "unread-dot", style: { display: "inline-block", marginRight: "6px", verticalAlign: "middle" } }) : null, b.title || b.url),
-        h("div", { class: "card-domain ellipsis" }, b.url.replace(/^https?:\/\/(www\.)?/, ""))),
+        h("div", { class: "card-domain ellipsis" }, cardSubtitle(b))),
       view.selectMode ? h("input", { class: "pickbox", type: "checkbox", checked: picked, tabindex: "-1" }) : h("span", { style: { display: "flex" } }, pin, star)),
-    b.description ? h("div", { class: "card-desc" }, b.description) : null,
+    b.kind === "image" && b.file_name ? h("img", { class: "card-thumb", src: fileUrl(b.id), alt: "", loading: "lazy", onerror: (e) => e.target.remove() }) : null,
+    b.kind === "note" ? (b.notes ? h("div", { class: "card-desc" }, b.notes.slice(0, 240)) : null) : b.description ? h("div", { class: "card-desc" }, b.description) : null,
     tags.length ? h("div", { class: "card-tags" }, tags.map((t) => tagChip(t, (e) => { e.stopPropagation(); toggleTag(t); }, view.tags.has(t))), b.tags.length > 4 ? h("span", { class: "muted" }, `+${b.tags.length - 4}`) : null) : null,
     h("div", { class: "card-foot" },
       catName ? h("span", { class: "ellipsis", style: { maxWidth: "90px" }, title: catName }, icon("folder", 12), " ", catName) : null,

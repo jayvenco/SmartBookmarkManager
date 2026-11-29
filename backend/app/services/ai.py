@@ -227,6 +227,8 @@ def user_vocab(db: Session, owner_id: int) -> list[str]:
 def _page_text(bm: Bookmark) -> str:
     """Saved page text, fetched (SSRF-safe) on first use and kept on the bookmark."""
     text = bm.content_text or ""
+    if not text and (bm.kind or "link") != "link":
+        text = bm.notes or ""  # notes and files have no page to fetch
     if not text and bm.url.lower().startswith(("http://", "https://")):
         page = fetcher.fetch_page(bm.url)
         text = page.get("text", "")

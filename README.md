@@ -21,6 +21,8 @@ Self-hosted bookmark manager: an Edge (Chromium, Manifest V3) extension plus a s
 - Usage tracking per user (`open count`, `last opened`) is recorded from day one; the dashboard follows in phase 2.
 - One-time import of the Edge bookmarks.
 
+**Notes and files:** besides links you can save text notes, images and PDFs (*Note* and *File* buttons). They are stored on the server in `data/files`, so back that folder up together with the database. Limits: `SBM_MAX_UPLOAD_MB` (25) and `SBM_MAX_USER_MB` (2000).
+
 **Search:** type `tag:python is:unread after:7d`, `"exact phrase"`, `-word` or `rust or go` in the search box (the `?` button lists everything). Save a search as a *smart list* to keep it in the sidebar.
 
 **AI tagging:** an admin picks Claude, OpenAI (GPT) or a local server (Ollama) in the web app under Settings (gear icon); the page text of a bookmark is sent to that provider to suggest 3 to 5 tags. Use *Tag with AI* in the detail panel or in bulk, or let users switch on automatic tagging in Settings. Your own tags are never changed. Admins can also switch on short AI *summaries* (off by default).

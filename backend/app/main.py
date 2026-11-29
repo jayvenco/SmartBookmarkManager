@@ -65,12 +65,14 @@ async def security(request: Request, call_next):
         if not (same_origin or request.headers.get("x-sbm")):
             return JSONResponse({"detail": "csrf_blocked"}, status_code=403)
     response = await call_next(request)
-    response.headers["Content-Security-Policy"] = CSP
+    response.headers.setdefault("Content-Security-Policy", CSP)  # a response may set a stricter one (uploaded files)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["X-Frame-Options"] = "DENY"
     if request.url.path.startswith(("/api/", "/ui/")):
-        response.headers["Cache-Control"] = "no-store"
+        response.headers.setdefault("Cache-Control", "no-store")
+    elif request.url.path.startswith("/static/") or request.url.path in ("/", "/account"):
+        response.headers.setdefault("Cache-Control", "no-cache")  # always revalidate: updates must not run stale JS
     return response
 
 
