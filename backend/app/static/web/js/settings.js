@@ -2,12 +2,13 @@ import { ai, buildIndex, semError, semanticStatus, setAutoTag } from "./ai.js";
 import { openFeeds } from "./feeds.js";
 import { openRules } from "./rules.js";
 import { prefs, setAutoArchive } from "./archive.js";
+import { clearOffline, offlineEnabled, setOffline, saveSnapshot } from "./offline.js";
 import { aiProviderForm } from "./ai-admin.js";
 import { api } from "./api.js";
 import { openModal } from "./dialogs.js";
 import { exportJson, openImporter } from "./importer.js";
-import { state } from "./state.js";
-import { h, icon, saveStore } from "./utils.js";
+import { snapshot, state } from "./state.js";
+import { h, icon, saveStore, toast } from "./utils.js";
 
 export const THEMES = [
   { id: "midnight", label: "Midnight", color: "#3b82f6" },
@@ -50,6 +51,14 @@ export async function openSettings({ onLogout }) {
       h("h3", {}, "Settings"),
       h("div", { class: "muted" }, `Signed in as ${state.user.username} (${state.user.role})`),
       h("label", { class: "field" }, "Theme", themeBox),
+      h("label", { class: "field" }, "Offline",
+        (() => {
+          const box = h("input", { type: "checkbox", checked: offlineEnabled(), onchange: async () => {
+            await setOffline(box.checked);
+            if (box.checked) { await saveSnapshot(snapshot()); toast("Offline copy saved on this device."); }
+          } });
+          return h("span", {}, box, " Keep an offline copy of my library on this device (read-only when the server is away). Removed when you log out. Opening the app without a connection also needs HTTPS or localhost.");
+        })()),
       h("label", { class: "field" }, "Reader copies",
         (() => {
           const box = h("input", { type: "checkbox", checked: prefs.autoArchive, onchange: async () => { try { await setAutoArchive(box.checked); } catch (_) { box.checked = !box.checked; } } });
@@ -77,7 +86,7 @@ export async function openSettings({ onLogout }) {
       h("div", { class: "modal-actions" },
         h("a", { class: "btn", href: "/account" }, "Account & admin"),
         h("span", { class: "spacer" }),
-        h("button", { class: "btn danger", type: "button", onclick: async () => { await api("POST", "/logout").catch(() => {}); close(); onLogout(); } }, icon("logout"), "Log out"),
+        h("button", { class: "btn danger", type: "button", onclick: async () => { await api("POST", "/logout").catch(() => {}); await clearOffline(); close(); onLogout(); } }, icon("logout"), "Log out"),
         h("button", { class: "btn primary", type: "button", onclick: () => close() }, "Done")));
   });
 }

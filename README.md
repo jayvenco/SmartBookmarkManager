@@ -21,6 +21,8 @@ Self-hosted bookmark manager: an Edge (Chromium, Manifest V3) extension plus a s
 - Usage tracking per user (`open count`, `last opened`) is recorded from day one; the dashboard follows in phase 2.
 - One-time import of the Edge bookmarks.
 
+**Offline and install:** over HTTPS (for example behind a reverse proxy) the browser offers to install the web app, and *Settings > Offline* keeps a read-only copy of your library and reader copies on the device. Plain `http://<ip>:7774` works without these two.
+
 **Semantic search:** an admin sets an embeddings provider (OpenAI or a local server such as Ollama) in Settings; then Spotlight has a *Semantic* mode and the detail panel shows related bookmarks. Index your bookmarks once with *Settings > Semantic search > Update index*.
 
 **Shared collections:** share a collection with other users of your server (viewer or editor) from its edit dialog.

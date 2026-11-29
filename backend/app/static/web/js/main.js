@@ -9,16 +9,42 @@ import { loadPrefs } from "./archive.js";
 import { loadSmart } from "./smartlists.js";
 import { renderSidebar } from "./sidebar.js";
 import { closeSpotlight, openSpotlight } from "./spotlight.js";
-import { load, on, startPolling, state } from "./state.js";
+import { offlineEnabled, loadSnapshot, saveSnapshot, cacheArchives } from "./offline.js";
+import { registerServiceWorker } from "./pwa.js";
+import { load, on, restoreSnapshot, snapshot, startPolling, state } from "./state.js";
 import { h, icon, toast } from "./utils.js";
 import { resetFilters, setView, view } from "./view.js";
 
 const root = document.getElementById("root");
 let booted = false;
+let offlineTimer = null;
+
+// Keep the optional offline copy fresh (debounced) and download reader copies for offline reading.
+function watchOffline() {
+  const save = () => {
+    if (!offlineEnabled() || !state.online) return;
+    clearTimeout(offlineTimer);
+    offlineTimer = setTimeout(() => { saveSnapshot(snapshot()); cacheArchives([...state.bookmarks.values()]); }, 4000);
+  };
+  on("data", save);
+  save();
+}
+
+registerServiceWorker();
 
 async function boot() {
   let me = null;
-  try { me = await api("GET", "/me"); } catch (_) {}
+  let offlineSnap = null;
+  try { me = await api("GET", "/me"); } catch (e) {
+    if (e.status === 0 && offlineEnabled()) offlineSnap = await loadSnapshot(); // server unreachable: use this device's copy
+  }
+  if (offlineSnap) {
+    restoreSnapshot(offlineSnap);
+    toast("Offline: showing the copy saved on this device (read-only until the server is back).");
+    buildShell();
+    startPolling();
+    return;
+  }
   if (!me) me = await showAuth(root);
   else if (me.must_change_password) me = await showAuth(root, { forcedChange: true });
   state.user = me;
@@ -31,6 +57,7 @@ async function boot() {
   }
   buildShell();
   startPolling();
+  watchOffline();
 }
 
 let shell, sidebarEl, libraryEl, detailEl, statusEl;

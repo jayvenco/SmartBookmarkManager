@@ -27,6 +27,24 @@ const D_FIELDS = ["id", "name", "emoji", "color", "scope", "created_at", "update
 const pick = (obj, fields) => Object.fromEntries(fields.map((f) => [f, obj[f]]));
 
 // ---------- loading and pulling ----------
+/** Plain-data copy of what the user may see, for the optional offline copy. */
+export function snapshot() {
+  return { user: state.user, rev: state.rev, epoch: state.epoch, bookmarks: [...state.bookmarks.values()], categories: [...state.categories.values()], boards: [...state.boards.values()], usage: [...state.usage.entries()] };
+}
+
+export function restoreSnapshot(snap) {
+  state.user = snap.user;
+  state.rev = snap.rev;
+  state.epoch = snap.epoch;
+  for (const [map, rows] of [[state.bookmarks, snap.bookmarks], [state.categories, snap.categories], [state.boards, snap.boards]]) {
+    map.clear();
+    for (const r of rows || []) map.set(r.id, r);
+  }
+  state.usage = new Map(snap.usage || []);
+  state.online = false;
+  emit("data");
+}
+
 export async function load() {
   const data = await api("GET", "/sync?since=0");
   state.bookmarks.clear();

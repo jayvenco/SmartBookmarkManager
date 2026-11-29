@@ -54,6 +54,10 @@ The web app uses the same engine through cookie-authenticated `GET/POST /ui/sync
 
 Cookie-only: `GET /ui/extension.zip` downloads the browser extension (used by the web app's Settings).
 
+## PWA
+
+`GET /sw.js` (generated service worker, lists the web app files) and `GET /manifest.webmanifest`. Neither carries user data.
+
 ## Semantic search (cookie-only, web UI)
 
 Needs an embeddings provider in the admin AI settings (`embed_provider` `openai|local`, `embed_model`; `semantic` in `/ui/ai-status`). `GET /ui/semantic?q=` returns `{hits: [{id, score}]}` over bookmarks you may see (409 `embeddings_not_configured`, 502 provider error code). `GET /ui/bookmarks/{id}/related` the same for similar bookmarks. `GET /ui/semantic/status` returns `{enabled, total, pending}`; `POST /ui/semantic/index` embeds the next batch of your own bookmarks and returns `{ok, done, pending}`.

@@ -1,6 +1,7 @@
 // Reader view of a saved copy, with highlights. All text is placed with text nodes only.
 import { api } from "./api.js";
 import { openModal } from "./dialogs.js";
+import { getArchive } from "./offline.js";
 import { fmtDateTime, h, icon, toast } from "./utils.js";
 
 function withMarks(text, highlights) {
@@ -44,12 +45,13 @@ function renderBlocks(blocks, highlights) {
 export async function openReader(b, { canHighlight = true } = {}) {
   let copy, highlights;
   try {
-    [copy, { highlights }] = await Promise.all([api("GET", `/bookmarks/${b.id}/archive`), api("GET", `/bookmarks/${b.id}/highlights`)]);
+    [copy, { highlights }] = await Promise.all([getArchive(b.id), api("GET", `/bookmarks/${b.id}/highlights`).catch((e) => (e.status === 0 ? { highlights: [] } : Promise.reject(e)))]);
   } catch (_) {
     toast("There is no saved copy of this page yet.", "error");
     return;
   }
   let listener = null;
+  const offlineNow = !navigator.onLine;
   return openModal((close) => {
     const article = h("article", { class: "reader-text" });
     const list = h("div", { class: "hl-list" });
@@ -101,7 +103,7 @@ export async function openReader(b, { canHighlight = true } = {}) {
           h("div", { class: "muted" }, [copy.site, `saved ${fmtDateTime(copy.saved_at)}`].filter(Boolean).join(" · "), " · ",
             h("a", { href: copy.url, target: "_blank", rel: "noopener noreferrer" }, "Open original"))),
         h("button", { class: "icon-btn", type: "button", title: "Close", onclick: () => close() }, icon("x"))),
-      canHighlight ? bar : null,
+      canHighlight && !offlineNow ? bar : null,
       article, list);
     listener = onSel;
     return wrap;
