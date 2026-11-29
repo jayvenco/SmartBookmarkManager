@@ -115,3 +115,20 @@ class Highlight(Base):
     text: Mapped[str] = mapped_column(Text, default="")
     note: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[int] = mapped_column(BigInteger, default=0)
+
+
+class Feed(Base):
+    """An RSS/Atom feed a user follows; new items become bookmarks."""
+
+    __tablename__ = "feeds"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    url: Mapped[str] = mapped_column(Text)
+    title: Mapped[str] = mapped_column(Text, default="")
+    tags: Mapped[list] = mapped_column(JSON, default=list)  # added to every item
+    collection_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    seen: Mapped[list] = mapped_column(JSON, default=list)  # last item keys, so items are added once
+    last_checked_at: Mapped[int] = mapped_column(BigInteger, default=0)
+    last_error: Mapped[str] = mapped_column(String(100), default="")
+    created_at: Mapped[int] = mapped_column(BigInteger, default=0)

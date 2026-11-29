@@ -4,6 +4,7 @@ import re
 import time
 import uuid
 from typing import Literal
+from urllib.parse import urlparse
 
 from pathlib import Path
 
@@ -15,10 +16,10 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..deps import COOKIE_NAME, ui_admin, ui_user, ui_user_allow_change
-from ..models import Board, Bookmark, Collection, Highlight, Meta, Token, Usage, User
+from ..models import Board, Bookmark, Collection, Feed, Highlight, Meta, Token, Usage, User
 from ..schemas import ChangePasswordIn, LoginIn, SyncIn
 from ..security import SESSION_TTL, hash_password, hash_token, new_token, sign_session, verify_password
-from ..services import ai, archive, fetcher, files
+from ..services import ai, archive, feeds, fetcher, files, rules
 from ..services import sync as sync_service
 from ..services.search import index_bookmark, search_bookmarks, unindex_bookmark
 from ..services.sync import next_rev
@@ -255,6 +256,7 @@ def delete_user(user_id: int, admin: User = Depends(ui_admin), db: Session = Dep
     db.execute(delete(Board).where(Board.owner_id == u.id))
     db.execute(delete(Usage).where(Usage.user_id == u.id))
     db.execute(delete(Highlight).where(Highlight.user_id == u.id))
+    db.execute(delete(Feed).where(Feed.user_id == u.id))
     db.execute(delete(Token).where(Token.user_id == u.id))
     db.delete(u)
     db.commit()
@@ -593,5 +595,156 @@ def delete_highlight(hid: str, user: User = Depends(ui_user), db: Session = Depe
     if row is None or row.user_id != user.id:
         raise HTTPException(404, "not_found")
     db.delete(row)
+    db.commit()
+    return {"ok": True}
+
+
+# --- rules ----------------------------------------------------------------------
+
+class RuleAction(BaseModel):
+    type: Literal["add_tag", "set_category", "add_board", "star", "pin", "set_status"]
+    value: str = Field(default="", max_length=100)
+
+
+class RuleIn(BaseModel):
+    id: str = Field(min_length=1, max_length=40, pattern=r"^[A-Za-z0-9_-]+$")
+    name: str = Field(default="", max_length=80)
+    enabled: bool = True
+    field: Literal["domain", "url", "title", "description", "tag", "any"]
+    op: Literal["contains", "equals", "starts_with"] = "contains"
+    value: str = Field(min_length=1, max_length=200)
+    actions: list[RuleAction] = Field(min_length=1, max_length=10)
+
+
+class RulesIn(BaseModel):
+    rules: list[RuleIn] = Field(max_length=rules.MAX_RULES)
+
+
+@router.get("/rules")
+def get_rules(user: User = Depends(ui_user)):
+    return {"rules": rules.get_rules(user)}
+
+
+@router.put("/rules")
+def put_rules(body: RulesIn, user: User = Depends(ui_user), db: Session = Depends(get_db)):
+    user.settings = {**(user.settings or {}), "rules": [r.model_dump() for r in body.rules]}
+    db.commit()
+    return {"rules": user.settings["rules"]}
+
+
+@router.post("/rules/run")
+def run_rules(user: User = Depends(ui_user), db: Session = Depends(get_db)):
+    """Apply the enabled rules to all of your existing bookmarks (they normally only run on new ones)."""
+    active = [r for r in rules.get_rules(user) if r.get("enabled", True)]
+    changed = 0
+    if active:
+        rev = next_rev(db)
+        for bm in db.scalars(select(Bookmark).where(Bookmark.owner_id == user.id, Bookmark.deleted.is_(False))):
+            if bm.kind == "link" and rules.apply_rules(db, user, bm, active):
+                bm.rev, bm.updated_at = rev, max(int(time.time() * 1000), (bm.updated_at or 0) + 1)
+                db.flush()
+                index_bookmark(db, bm)
+                changed += 1
+    db.commit()
+    return {"changed": changed}
+
+
+# --- feeds ----------------------------------------------------------------------
+
+class FeedIn(BaseModel):
+    url: str = Field(min_length=1, max_length=2000)
+    tags: list[str] = Field(default_factory=list, max_length=10)
+    collection_id: str | None = Field(default=None, max_length=64)
+
+
+class FeedPatch(BaseModel):
+    enabled: bool | None = None
+    tags: list[str] | None = Field(default=None, max_length=10)
+    collection_id: str | None = Field(default=None, max_length=64)
+    title: str | None = Field(default=None, max_length=200)
+
+
+def _feed(f: Feed) -> dict:
+    return {"id": f.id, "url": f.url, "title": f.title, "tags": f.tags or [], "collection_id": f.collection_id, "enabled": f.enabled,
+            "last_checked_at": f.last_checked_at, "last_error": f.last_error, "created_at": f.created_at}
+
+
+def _clean_feed_tags(tags: list[str]) -> list[str]:
+    return list(dict.fromkeys(t.strip().lower()[:64] for t in tags if t.strip()))
+
+
+@router.get("/feeds")
+def list_feeds(user: User = Depends(ui_user), db: Session = Depends(get_db)):
+    return {"feeds": [_feed(f) for f in db.scalars(select(Feed).where(Feed.user_id == user.id).order_by(Feed.created_at))]}
+
+
+@router.post("/feeds")
+def add_feed(body: FeedIn, background: BackgroundTasks, user: User = Depends(ui_user), db: Session = Depends(get_db)):
+    url = body.url.strip()
+    if urlparse(url).scheme not in ("http", "https") or not urlparse(url).hostname:
+        raise HTTPException(422, "invalid_url")
+    count = db.scalar(select(func.count()).select_from(Feed).where(Feed.user_id == user.id)) or 0
+    if count >= feeds.MAX_FEEDS_PER_USER:
+        raise HTTPException(409, "too_many_feeds")
+    if db.scalar(select(Feed).where(Feed.user_id == user.id, Feed.url == url)):
+        raise HTTPException(409, "feed_exists")
+    try:  # check it now so the user learns about a wrong address immediately
+        parsed = feeds.fetch_parsed(url)
+    except feeds.FeedError as e:
+        raise HTTPException(422, str(e)) from None
+    feed = Feed(id=uuid.uuid4().hex, user_id=user.id, url=url, title=parsed["title"], tags=_clean_feed_tags(body.tags), collection_id=body.collection_id or None, created_at=int(time.time() * 1000))
+    db.add(feed)
+    db.commit()
+    background.add_task(_poll_now, feed.id)
+    return _feed(feed)
+
+
+def _poll_now(feed_id: str) -> None:
+    from ..db import SessionLocal
+
+    with SessionLocal() as db:
+        feed = db.get(Feed, feed_id)
+        if feed is None:
+            return
+        try:
+            ids = feeds.poll_feed(db, feed)
+            feeds.after_created(feed.user_id, ids)
+        except Exception:  # noqa: BLE001
+            db.rollback()
+
+
+@router.patch("/feeds/{fid}")
+def edit_feed(fid: str, body: FeedPatch, user: User = Depends(ui_user), db: Session = Depends(get_db)):
+    feed = db.get(Feed, fid)
+    if feed is None or feed.user_id != user.id:
+        raise HTTPException(404, "not_found")
+    if body.enabled is not None:
+        feed.enabled = body.enabled
+    if body.tags is not None:
+        feed.tags = _clean_feed_tags(body.tags)
+    if "collection_id" in body.model_fields_set:
+        feed.collection_id = body.collection_id or None
+    if body.title is not None:
+        feed.title = body.title.strip()
+    db.commit()
+    return _feed(feed)
+
+
+@router.post("/feeds/{fid}/refresh")
+def refresh_feed(fid: str, background: BackgroundTasks, user: User = Depends(ui_user), db: Session = Depends(get_db)):
+    feed = db.get(Feed, fid)
+    if feed is None or feed.user_id != user.id:
+        raise HTTPException(404, "not_found")
+    ids = feeds.poll_feed(db, feed)
+    background.add_task(feeds.after_created, user.id, ids)
+    return {"added": len(ids), "feed": _feed(feed)}
+
+
+@router.delete("/feeds/{fid}")
+def delete_feed(fid: str, user: User = Depends(ui_user), db: Session = Depends(get_db)):
+    feed = db.get(Feed, fid)
+    if feed is None or feed.user_id != user.id:
+        raise HTTPException(404, "not_found")
+    db.delete(feed)
     db.commit()
     return {"ok": True}

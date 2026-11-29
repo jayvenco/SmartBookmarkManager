@@ -132,7 +132,7 @@ def parse_text(html: str, limit: int = 20000) -> str:
     return " ".join(p.parts)[:limit]
 
 
-def _read_page(url: str, max_bytes: int = MAX_BYTES) -> tuple[str, str]:
+def _read_page(url: str, max_bytes: int = MAX_BYTES, types: tuple = ("html",), accept: str = "text/html,application/xhtml+xml") -> tuple[str, str]:
     """Returns (html, final_url). Follows redirects, re-checking every hop."""
     for _ in range(MAX_REDIRECTS + 1):
         u = urlparse(url)
@@ -142,7 +142,7 @@ def _read_page(url: str, max_bytes: int = MAX_BYTES) -> tuple[str, str]:
         conn = cls(u.hostname, u.port or (443 if u.scheme == "https" else 80), timeout=TIMEOUT)
         try:
             path = (u.path or "/") + (f"?{u.query}" if u.query else "")
-            conn.request("GET", path, headers={"User-Agent": USER_AGENT, "Accept": "text/html,application/xhtml+xml", "Accept-Language": "en,nl;q=0.8"})
+            conn.request("GET", path, headers={"User-Agent": USER_AGENT, "Accept": accept, "Accept-Language": "en,nl;q=0.8"})
             resp = conn.getresponse()
             if resp.status in (301, 302, 303, 307, 308) and resp.getheader("Location"):
                 url = urljoin(url, resp.getheader("Location"))
@@ -150,8 +150,8 @@ def _read_page(url: str, max_bytes: int = MAX_BYTES) -> tuple[str, str]:
             if resp.status >= 400:
                 raise FetchError(f"http_{resp.status}")
             ctype = resp.getheader("Content-Type", "")
-            if "html" not in ctype.lower():
-                raise FetchError("not_html")
+            if not any(t in ctype.lower() for t in types):
+                raise FetchError("not_html" if types == ("html",) else "not_a_feed")
             raw = resp.read(max_bytes)
             match = re.search(r"charset=([\w-]+)", ctype, re.I) or re.search(rb"<meta[^>]+charset=[\"']?([\w-]+)", raw[:4096], re.I)
             charset = match.group(1) if match and isinstance(match.group(1), str) else (match.group(1).decode("ascii", "ignore") if match else "utf-8")
@@ -213,3 +213,8 @@ def fetch_page(url: str) -> dict:
 def fetch_html(url: str, max_bytes: int = 2 * 1024 * 1024) -> tuple[str, str]:
     """(html, final_url) of a public page, for the reader copy. Raises FetchError."""
     return _read_page(url.strip(), max_bytes)
+
+
+def fetch_feed(url: str) -> tuple[str, str]:
+    """(xml text, final_url) of a public RSS/Atom feed. Raises FetchError."""
+    return _read_page(url.strip(), 2 * 1024 * 1024, ("xml", "rss", "atom"), "application/rss+xml,application/atom+xml,application/xml,text/xml")

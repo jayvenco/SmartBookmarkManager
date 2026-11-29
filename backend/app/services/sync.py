@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from ..models import Board, Bookmark, Collection, Usage, User
 from ..schemas import SyncIn, UsageIn
-from . import files
+from . import files, rules
 from .search import index_bookmark
 
 # Fields a client may set. Only fields the client actually sent are applied, so an older
@@ -135,6 +135,7 @@ def serialize_board(b: Board) -> dict:
 def sync(db: Session, user: User, payload: SyncIn, created: list | None = None, links_only: bool = False) -> dict:
     """`created`, when given, receives the ids of new bookmarks (the AI decides what each one still needs)."""
     rejected: list[dict] = []
+    user_rules = None
     touched = {"bookmark": set(), "collection": set(), "board": set(), "usage": set()}
     rev = None
 
@@ -159,6 +160,10 @@ def sync(db: Session, user: User, payload: SyncIn, created: list | None = None, 
             elif status == "ok" and kind == "bookmark":
                 if "tags" in inc.model_fields_set:  # AI tags the user removed are no longer AI tags
                     row.ai_tags = [t for t in (row.ai_tags or []) if t in (row.tags or [])]
+                if is_new and not inc.deleted:
+                    user_rules = user_rules if user_rules is not None else rules.get_rules(user)
+                    if user_rules:
+                        rules.apply_rules(db, user, row, user_rules)
                 if row.deleted and row.archived_at:
                     files.remove_archive(row.id)
                     row.archived_at = 0

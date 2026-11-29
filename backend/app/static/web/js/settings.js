@@ -1,4 +1,6 @@
 import { ai, setAutoTag } from "./ai.js";
+import { openFeeds } from "./feeds.js";
+import { openRules } from "./rules.js";
 import { prefs, setAutoArchive } from "./archive.js";
 import { aiProviderForm } from "./ai-admin.js";
 import { api } from "./api.js";
@@ -45,6 +47,9 @@ export async function openSettings({ onLogout }) {
             })())
         : h("div", { class: "note" }, state.user.role === "admin" ? "AI tagging is off. Pick a provider below." : "AI tagging is off. Ask an admin to set up a provider in Settings."),
       adminForm,
+      h("div", { class: "modal-actions" },
+        h("button", { class: "btn", type: "button", onclick: () => { close(); openFeeds(); } }, "RSS feeds…"),
+        h("button", { class: "btn", type: "button", onclick: () => { close(); openRules(); } }, "Rules…")),
       h("div", { class: "modal-actions" },
         h("button", { class: "btn", type: "button", onclick: () => { close(); openImporter(); } }, icon("upload"), "Import"),
         h("button", { class: "btn", type: "button", onclick: exportJson }, icon("download"), "Export JSON")),

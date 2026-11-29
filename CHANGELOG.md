@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0 (unreleased)
+
+Phase C3: RSS feeds, rules and more importers.
+
+- **RSS/Atom feeds** (Settings > RSS feeds): the server checks your feeds (default every 30 minutes, `SBM_FEED_INTERVAL_MIN`, 0 switches it off) and saves new items as unread bookmarks with the tags and category you choose. The first check takes the 10 newest items. Only public feeds are read (same SSRF protection as page fetching); feeds with a DTD are refused. New items also get a reader copy and AI tags when you turned those on.
+- **Rules** (Settings > Rules): when a new bookmark (by hand, extension or feed) matches a website, address, title, description or tag condition, add tags, set a category, add to a collection, star, pin or set the status. Rules only add, run once at creation, and can be applied to existing bookmarks with one button.
+- **Importers**: Pocket (HTML), Linkwarden, Omnivore, Karakeep and Raindrop (JSON) and CSV with `saved_at`-style dates, next to browser HTML and this app's own JSON. Dates, tags and collections are kept.
+
 ## 0.6.0 (unreleased)
 
 Phase C2: reader copies and highlights.

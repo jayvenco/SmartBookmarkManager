@@ -1,3 +1,4 @@
+import os
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -13,6 +14,7 @@ from .models import Meta, User
 from .migrate import migrate
 from .routers import api, ui
 from .security import hash_password
+from .services import feeds
 from .services.search import FTS_DDL
 
 STATIC = Path(__file__).parent / "static"
@@ -49,7 +51,11 @@ def init_db() -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
+    minutes = int(os.environ.get("SBM_FEED_INTERVAL_MIN", "30"))
+    stop = feeds.start_scheduler(max(minutes, 5)) if minutes > 0 else None
     yield
+    if stop:
+        stop.set()
 
 
 app = FastAPI(title="Smart Bookmark Manager", version=__version__, lifespan=lifespan, docs_url=None, redoc_url=None)
