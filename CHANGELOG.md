@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.10.0 (unreleased)
+## 0.10.1
 
 - Fix: the extension could not connect (`csrf_blocked`) when the same browser was also logged in to the web app. The CSRF check now applies only to the cookie-based `/ui/*` endpoints; `/api/v1/*` uses Bearer tokens only.
 
