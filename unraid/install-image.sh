@@ -78,5 +78,8 @@ if [ "${STATUS}" != "healthy" ] && [ "${STATUS}" != "running" ]; then
   exit 1
 fi
 
+VERSION="$(curl -fs "http://127.0.0.1:${PORT}/healthz" 2>/dev/null | sed -n 's/.*"version":"\([^"]*\)".*/\1/p')"
+echo "Running version: ${VERSION:-unknown}"
+
 IP="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
 echo "Done. Open http://${IP:-<unraid-ip>}:${PORT}/  (first login: admin / admin, change it right away)"
