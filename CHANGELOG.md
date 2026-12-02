@@ -4,6 +4,8 @@
 
 - Fix: the extension could not connect (`csrf_blocked`) when the same browser was also logged in to the web app. The CSRF check now applies only to the cookie-based `/ui/*` endpoints; `/api/v1/*` uses Bearer tokens only.
 
+## 0.10.0 (unreleased)
+
 - New logo (bookmark with a spark): browser tab icon, PWA/home-screen icons (192, 512, apple-touch), extension toolbar icons and the README header. `scripts/make-logo-pngs.py` regenerates all PNGs from the logo geometry.
 
 Phase C4b: installable app and offline copy.
