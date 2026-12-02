@@ -66,7 +66,9 @@ app = FastAPI(title="Smart Bookmark Manager", version=__version__, lifespan=life
 async def security(request: Request, call_next):
     # CSRF: cookie-authenticated writes need a same-origin Origin or the custom
     # X-SBM header (which a cross-origin page cannot send without a preflight).
-    if request.method in UNSAFE and COOKIE_NAME in request.cookies and "authorization" not in request.headers:
+    # Only /ui/* authenticates with the cookie. /api/v1/* uses Bearer tokens and ignores cookies, so it is not
+    # CSRF-prone; blocking it broke the extension whenever the browser also held a web-app session cookie.
+    if request.method in UNSAFE and request.url.path.startswith("/ui/") and COOKIE_NAME in request.cookies and "authorization" not in request.headers:
         origin = request.headers.get("origin")
         same_origin = origin is not None and origin.split("://", 1)[-1] == request.headers.get("host")
         if not (same_origin or request.headers.get("x-sbm")):

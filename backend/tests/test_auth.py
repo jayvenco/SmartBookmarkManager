@@ -62,3 +62,12 @@ def test_registration_toggle(client, admin):
     assert client.put("/ui/server-settings", headers=H, json={"allow_registration": True}).status_code == 200
     client.cookies.clear()
     assert client.post("/ui/register", headers=H, json={"username": "eve", "password": "password-1"}).status_code == 200
+
+
+def test_extension_login_works_while_the_browser_holds_a_web_session_cookie(client, admin):
+    """Regression: csrf_blocked on /api/v1 when the same browser was logged in to the web app."""
+    assert client.post("/ui/login", headers={"X-SBM": "1"}, json={"username": "admin", "password": "admin-pass-1"}).status_code == 200
+    r = client.post("/api/v1/auth/login", headers={"Origin": "chrome-extension://abc"}, json={"username": "admin", "password": "admin-pass-1"})
+    assert r.status_code == 200 and r.json()["token"]
+    # the cookie-authenticated API is still protected
+    assert client.post("/ui/logout", headers={"Origin": "https://evil.example"}).status_code == 403
