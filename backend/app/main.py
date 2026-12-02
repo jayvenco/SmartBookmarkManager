@@ -133,7 +133,11 @@ def manifest():
     data = {
         "name": "Smart Bookmark Manager", "short_name": "Bookmarks", "start_url": "/", "scope": "/", "display": "standalone",
         "background_color": "#0b1020", "theme_color": "#0b1020",
-        "icons": [{"src": "/static/web/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}],
+        "icons": [
+            {"src": "/static/web/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+            {"src": "/static/web/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+            {"src": "/static/web/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"},
+        ],
     }
     return Response(json.dumps(data), media_type="application/manifest+json", headers={"Cache-Control": "no-cache"})
 

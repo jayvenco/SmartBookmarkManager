@@ -1,4 +1,6 @@
-# Smart Bookmark Manager
+<p align="center"><img src="docs/logo.svg" alt="Smart Bookmark Manager logo" width="120"></p>
+
+<h1 align="center">Smart Bookmark Manager</h1>
 
 Self-hosted bookmark manager: an Edge (Chromium, Manifest V3) extension plus a small Docker backend. Tag, group and search your bookmarks, share selected bookmarks with all users, and sync between browsers through your own server. See [PLAN.md](PLAN.md) for the roadmap.
 
