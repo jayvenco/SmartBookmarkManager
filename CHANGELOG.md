@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.0
+
+Cards with preview images (inspired by the look of Linkwarden's link cards; no code copied).
+
+- Grid cards now start with a large **preview image**, a favicon badge on top of it, small icons for "readable copy saved", PDF and global, and a coloured tile with the favicon when a page has no image. The list layout stays compact.
+- The server downloads each page's preview image once (SSRF-safe, PNG/JPEG/GIF/WebP only, max 2 MB) and serves it from `data/previews/`, so cards never hotlink other sites and previews survive link rot. New bookmarks (also from the extension) get one automatically; switch it off per user in Settings > Preview images or for the whole server with `SBM_AUTO_PREVIEW=0`.
+- Settings > Preview images: *Fetch preview images* fills in existing bookmarks in batches, *Retry failed ones* tries failures again.
+- `GET /ui/bookmarks/{id}/preview`, `GET /ui/previews/status`, `POST /ui/previews/backfill`, `POST /ui/previews/retry`; `preview_at` is read-only in sync (`-1` = tried and failed).
+
 ## 0.10.2
 
 - Extension 0.3.0: a new tab now opens your bookmark overview (the extension's manager page, which also works offline). Edge asks once whether to keep this change. To get the normal new tab back, remove or disable the extension at `edge://extensions`, or remove the `chrome_url_overrides` line from `extension/manifest.json` before loading it.

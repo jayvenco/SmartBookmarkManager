@@ -132,8 +132,8 @@ def parse_text(html: str, limit: int = 20000) -> str:
     return " ".join(p.parts)[:limit]
 
 
-def _read_page(url: str, max_bytes: int = MAX_BYTES, types: tuple = ("html",), accept: str = "text/html,application/xhtml+xml") -> tuple[str, str]:
-    """Returns (html, final_url). Follows redirects, re-checking every hop."""
+def _fetch_raw(url: str, max_bytes: int, types: tuple, accept: str, miss: str) -> tuple[bytes, str, str]:
+    """Returns (body, content_type, final_url). Follows redirects, re-checking every hop."""
     for _ in range(MAX_REDIRECTS + 1):
         u = urlparse(url)
         if u.scheme not in ("http", "https") or not u.hostname:
@@ -151,19 +151,32 @@ def _read_page(url: str, max_bytes: int = MAX_BYTES, types: tuple = ("html",), a
                 raise FetchError(f"http_{resp.status}")
             ctype = resp.getheader("Content-Type", "")
             if not any(t in ctype.lower() for t in types):
-                raise FetchError("not_html" if types == ("html",) else "not_a_feed")
-            raw = resp.read(max_bytes)
-            match = re.search(r"charset=([\w-]+)", ctype, re.I) or re.search(rb"<meta[^>]+charset=[\"']?([\w-]+)", raw[:4096], re.I)
-            charset = match.group(1) if match and isinstance(match.group(1), str) else (match.group(1).decode("ascii", "ignore") if match else "utf-8")
-            try:
-                return raw.decode(charset, errors="replace"), url
-            except LookupError:
-                return raw.decode("utf-8", errors="replace"), url
+                raise FetchError(miss)
+            return resp.read(max_bytes), ctype, url
         except (OSError, http.client.HTTPException) as e:
             raise FetchError("unreachable") from e
         finally:
             conn.close()
     raise FetchError("too_many_redirects")
+
+
+def _read_page(url: str, max_bytes: int = MAX_BYTES, types: tuple = ("html",), accept: str = "text/html,application/xhtml+xml") -> tuple[str, str]:
+    """Returns (text, final_url) of an HTML or XML document."""
+    raw, ctype, final = _fetch_raw(url, max_bytes, types, accept, "not_html" if types == ("html",) else "not_a_feed")
+    match = re.search(r"charset=([\w-]+)", ctype, re.I) or re.search(rb"<meta[^>]+charset=[\"']?([\w-]+)", raw[:4096], re.I)
+    charset = match.group(1) if match and isinstance(match.group(1), str) else (match.group(1).decode("ascii", "ignore") if match else "utf-8")
+    try:
+        return raw.decode(charset, errors="replace"), final
+    except LookupError:
+        return raw.decode("utf-8", errors="replace"), final
+
+
+def fetch_image(url: str, max_bytes: int = 2 * 1024 * 1024) -> bytes:
+    """Bytes of a public image (the caller checks the real type). Raises FetchError."""
+    raw, _, _ = _fetch_raw(url.strip(), max_bytes + 1, ("image/",), "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8", "not_an_image")
+    if len(raw) > max_bytes:
+        raise FetchError("image_too_large")
+    return raw
 
 
 def _http_url(base: str, value: str) -> str:

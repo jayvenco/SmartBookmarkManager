@@ -206,7 +206,6 @@ dialog.modal::backdrop { background: rgba(0, 0, 0, .55); backdrop-filter: blur(3
 .toolbar .filter input { padding-right: 30px; }
 .toolbar .filter .icon-btn { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; }
 .summary-text { font-size: 13px; line-height: 1.5; color: var(--text); background: var(--card); border-left: 3px solid var(--accent); padding: 8px 10px; border-radius: 6px; margin-bottom: 6px; }
-.card-thumb { width: 100%; max-height: 160px; object-fit: cover; border-radius: 8px; background: var(--card); }
 .fav svg { width: 18px; height: 18px; }
 .seg button { padding: 4px 12px; }
 dialog.modal:has(.reader) { width: min(860px, 96vw); }
@@ -229,3 +228,14 @@ dialog.modal:has(.reader) { width: min(860px, 96vw); }
 .feed-add { display: grid; gap: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
 .row3 { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 8px; }
 .related-link { display: block; padding: 3px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* ---------- card previews (grid) ---------- */
+.card-preview { position: relative; height: 150px; margin: -12px -12px 0; border-radius: 12px 12px 0 0; overflow: hidden; background: linear-gradient(135deg, hsl(var(--h, 210) 45% 30%), hsl(calc(var(--h, 210) + 40) 50% 18%)); }
+.card-preview img.cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.card-preview .badge { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 5px; border-radius: 12px; background: color-mix(in srgb, var(--bg) 78%, transparent); backdrop-filter: blur(6px); display: flex; box-shadow: var(--shadow); }
+.card-preview .badge .fav { width: 32px; height: 32px; }
+.preview-fallback { position: absolute; inset: 0; display: grid; place-items: center; }
+.preview-fallback .fav { width: 56px; height: 56px; font-size: 24px; border-radius: 16px; }
+.card-preview .formats { position: absolute; right: 8px; bottom: 6px; display: flex; gap: 6px; padding: 3px 6px; border-radius: 8px; background: color-mix(in srgb, var(--bg) 70%, transparent); color: var(--muted); }
+.grid .card-head .fav { display: none; }
+.list .card-preview { display: none; }
+.grid .card-title { color: var(--accent); }

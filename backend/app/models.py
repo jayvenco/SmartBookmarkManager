@@ -85,6 +85,7 @@ class Bookmark(Base):
     file_name: Mapped[str] = mapped_column(Text, default="")  # uploaded file (server-managed)
     file_mime: Mapped[str] = mapped_column(String(100), default="")
     file_size: Mapped[int] = mapped_column(Integer, default=0)
+    preview_at: Mapped[int] = mapped_column(BigInteger, default=0)  # preview image cached on the server; -1 = tried and failed
     archived_at: Mapped[int] = mapped_column(BigInteger, default=0)  # reader copy saved (server-managed)
     summary: Mapped[str] = mapped_column(Text, default="")  # AI summary (server-managed)
     content_text: Mapped[str] = mapped_column(Text, default="")  # filled by the AI phase

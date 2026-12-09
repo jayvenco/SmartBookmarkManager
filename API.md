@@ -70,6 +70,10 @@ Needs an embeddings provider in the admin AI settings (`embed_provider` `openai|
 
 `GET/POST /ui/feeds` (`{url, tags?, collection_id?}`, 422 with `not_a_feed`, `blocked_address`, `unreachable`, ...), `PATCH/DELETE /ui/feeds/{id}`, `POST /ui/feeds/{id}/refresh` (`{added}`). `GET/PUT /ui/rules` (`{rules: [{id, name?, enabled, field: domain|url|title|description|tag|any, op: contains|equals|starts_with, value, actions: [{type: add_tag|set_category|add_board|star|pin|set_status, value?}]}]}`), `POST /ui/rules/run` (`{changed}`).
 
+## Preview images (cookie-only, web UI)
+
+`GET /ui/bookmarks/{id}/preview` serves the cached preview image (404 if none). `GET /ui/previews/status` returns `{total, pending}`, `POST /ui/previews/backfill` fetches the next few missing previews (`{done, failed, pending}`), `POST /ui/previews/retry` resets failures. `GET/PUT /ui/prefs` also carries `auto_preview` (default on).
+
 ## Reader copies and highlights (cookie-only, web UI)
 
 `POST /ui/bookmarks/{id}/archive` saves or refreshes the copy (`{ok, archived_at}` or `{ok:false, error}` with `blocked_address`, `unreachable`, `not_html`, `no_content`, `http_<code>`, ...), `GET` returns `{url, title, site, saved_at, blocks: [{t: h1|h2|h3|h4|p|li|quote|pre|img, x, src?}]}`, `DELETE` removes it. `archived_at` is read-only in sync. `GET/POST /ui/bookmarks/{id}/highlights` (`{text, note?}`), `PATCH/DELETE /ui/highlights/{id}`. `GET/PUT /ui/prefs` `{auto_archive}`.

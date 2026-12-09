@@ -1,7 +1,7 @@
 import { ai, buildIndex, semError, semanticStatus, setAutoTag } from "./ai.js";
 import { openFeeds } from "./feeds.js";
 import { openRules } from "./rules.js";
-import { prefs, setAutoArchive } from "./archive.js";
+import { fetchPreviews, prefs, setAutoArchive, setAutoPreview } from "./archive.js";
 import { clearOffline, offlineEnabled, setOffline, saveSnapshot } from "./offline.js";
 import { aiProviderForm } from "./ai-admin.js";
 import { api } from "./api.js";
@@ -20,6 +20,25 @@ export const THEMES = [
 export function applyTheme(id) {
   document.documentElement.setAttribute("data-theme", id);
   try { localStorage.setItem("sbm.theme", id); } catch (_) {}
+}
+
+function previewBox() {
+  const info = h("span", { class: "muted" }, "Checking…");
+  const go = h("button", { class: "btn sm", type: "button" }, "Fetch preview images");
+  const refresh = async () => {
+    try { const s = await api("GET", "/previews/status"); info.textContent = s.pending ? `${s.total - s.pending} of ${s.total} links have been checked.` : `All ${s.total} links have been checked.`; go.disabled = !s.pending; } catch (_) { info.textContent = ""; }
+  };
+  go.addEventListener("click", async () => {
+    go.disabled = true;
+    try { await fetchPreviews((pending) => { info.textContent = `Fetching… ${pending} left`; }); } catch (_) { info.textContent = "Stopped: the server could not be reached."; }
+    await refresh();
+  });
+  const retry = h("button", { class: "btn sm", type: "button", onclick: async () => { const r = await api("POST", "/previews/retry").catch(() => ({ reset: 0 })); toast(r.reset ? `${r.reset} links will be tried again` : "Nothing to retry"); await refresh(); } }, "Retry failed ones");
+  const box = h("input", { type: "checkbox", checked: prefs.autoPreview, onchange: async () => { try { await setAutoPreview(box.checked); } catch (_) { box.checked = !box.checked; } } });
+  refresh();
+  return h("div", { class: "field" }, "Preview images",
+    h("label", {}, box, " Save the preview image of new links on the server (the server visits the page once)"),
+    h("div", {}, info, " ", go, " ", retry));
 }
 
 function semanticBox() {
@@ -64,6 +83,7 @@ export async function openSettings({ onLogout }) {
           const box = h("input", { type: "checkbox", checked: prefs.autoArchive, onchange: async () => { try { await setAutoArchive(box.checked); } catch (_) { box.checked = !box.checked; } } });
           return h("span", {}, box, " Save a readable copy of every new link on the server (public pages only)");
         })()),
+      previewBox(),
       ai.semantic ? semanticBox() : null,
       ai.enabled
         ? h("label", { class: "field" }, "AI",

@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from ..models import Board, BoardShare, Bookmark, Collection, Usage, User
 from ..schemas import SyncIn, UsageIn
-from . import files, rules, shares
+from . import files, previews, rules, shares
 from .search import index_bookmark
 
 # Fields a client may set. Only fields the client actually sent are applied, so an older
@@ -93,6 +93,7 @@ def serialize_bookmark(b: Bookmark) -> dict:
         "summary": b.summary or "",
         "kind": b.kind or "link",
         "archived_at": b.archived_at or 0,
+        "preview_at": b.preview_at or 0,
         "file_name": b.file_name or "",
         "file_mime": b.file_mime or "",
         "file_size": b.file_size or 0,
@@ -186,6 +187,9 @@ def sync(db: Session, user: User, payload: SyncIn, created: list | None = None, 
                     user_rules = user_rules if user_rules is not None else rules.get_rules(user)
                     if user_rules:
                         rules.apply_rules(db, user, row, user_rules)
+                if row.deleted and row.preview_at:
+                    previews.remove(row.id)
+                    row.preview_at = 0
                 if row.deleted and row.archived_at:
                     files.remove_archive(row.id)
                     row.archived_at = 0

@@ -6,7 +6,7 @@ import { KIND_LABEL, fileUrl, fmtSize } from "./files.js";
 import { openImporter } from "./importer.js";
 import { dnd } from "./sidebar.js";
 import { canEdit, removeBookmarks, removeFromBoard, saveBookmark, state, usageOf } from "./state.js";
-import { fmtDate, h, icon, toast } from "./utils.js";
+import { domainOf, fmtDate, h, hueOf, icon, toast } from "./utils.js";
 import { SORT_LABELS, resetFilters, setView, toggleTag, view, visibleBookmarks } from "./view.js";
 
 let els = {};
@@ -105,6 +105,26 @@ function bulkBar(rows) {
     } }, "Delete"));
 }
 
+/** Large preview on top of a card (grid layout): the cached page image, or a coloured tile with the favicon. */
+function previewEl(b) {
+  const link = (b.kind || "link") === "link";
+  const src = b.kind === "image" && b.file_name ? fileUrl(b.id) : b.preview_at > 0 ? `/ui/bookmarks/${b.id}/preview?v=${b.preview_at}` : "";
+  const domain = link ? domainOf(b.url) : b.kind || "note";
+  const box = h("div", { class: "card-preview", style: { "--h": hueOf(domain || b.title || "x") } });
+  const placeholder = () => box.replaceChildren(h("div", { class: "preview-fallback" }, link ? favTile(b, true) : favTile(b, true)), formats());
+  const formats = () => (b.archived_at || b.kind === "pdf" || b.scope === "global" ? h("span", { class: "formats" },
+    b.archived_at ? h("span", { title: "Readable copy saved" }, icon("book", 14)) : null,
+    b.kind === "pdf" ? h("span", { title: "PDF" }, icon("file", 14)) : null,
+    b.scope === "global" ? h("span", { title: "Global" }, icon("globe", 14)) : null) : null);
+  if (src) {
+    const img = h("img", { class: "cover", src, alt: "", loading: "lazy", onerror: placeholder });
+    box.append(img);
+    if (link) box.append(h("span", { class: "badge" }, favTile(b)));
+    box.append(formats());
+  } else placeholder();
+  return box;
+}
+
 function cardSubtitle(b) {
   if (b.kind === "note") return "Note";
   if (b.kind === "image" || b.kind === "pdf") return `${KIND_LABEL[b.kind]}${b.file_size ? " · " + fmtSize(b.file_size) : ""}`;
@@ -123,13 +143,13 @@ function cardEl(b) {
   const tags = (b.tags || []).slice(0, 4);
 
   const card = h("div", { class: "card" + (view.selected === b.id ? " sel" : "") + (picked ? " picked" : ""), draggable: true, dataset: { id: b.id } },
+    previewEl(b),
     h("div", { class: "card-head" },
       favTile(b),
       h("div", { class: "grow" },
         h("div", { class: "card-title", title: b.title }, b.status === "unread" ? h("span", { class: "unread-dot", style: { display: "inline-block", marginRight: "6px", verticalAlign: "middle" } }) : null, b.title || b.url),
         h("div", { class: "card-domain ellipsis" }, cardSubtitle(b))),
       view.selectMode ? h("input", { class: "pickbox", type: "checkbox", checked: picked, tabindex: "-1" }) : h("span", { style: { display: "flex" } }, pin, star)),
-    b.kind === "image" && b.file_name ? h("img", { class: "card-thumb", src: fileUrl(b.id), alt: "", loading: "lazy", onerror: (e) => e.target.remove() }) : null,
     b.kind === "note" ? (b.notes ? h("div", { class: "card-desc" }, b.notes.slice(0, 240)) : null) : b.description ? h("div", { class: "card-desc" }, b.description) : null,
     tags.length ? h("div", { class: "card-tags" }, tags.map((t) => tagChip(t, (e) => { e.stopPropagation(); toggleTag(t); }, view.tags.has(t))), b.tags.length > 4 ? h("span", { class: "muted" }, `+${b.tags.length - 4}`) : null) : null,
     h("div", { class: "card-foot" },

@@ -3,10 +3,14 @@ import { api } from "./api.js";
 import { pull } from "./state.js";
 import { toast } from "./utils.js";
 
-export const prefs = { autoArchive: false };
+export const prefs = { autoArchive: false, autoPreview: true };
 
 export async function loadPrefs() {
-  try { prefs.autoArchive = !!(await api("GET", "/prefs")).auto_archive; } catch (_) { /* keep default */ }
+  try {
+    const p = await api("GET", "/prefs");
+    prefs.autoArchive = !!p.auto_archive;
+    prefs.autoPreview = p.auto_preview !== false;
+  } catch (_) { /* keep defaults */ }
 }
 
 export async function setAutoArchive(enabled) {
@@ -42,4 +46,19 @@ export async function removeCopy(id) {
   try { await api("DELETE", `/bookmarks/${id}/archive`); } catch (_) { /* already gone */ }
   await pull();
   toast("Copy removed");
+}
+
+export async function setAutoPreview(enabled) {
+  prefs.autoPreview = (await api("PUT", "/prefs", { auto_preview: enabled })).auto_preview !== false;
+}
+
+/** Fetches preview images for existing bookmarks in small batches; `onProgress(pending)` after each. */
+export async function fetchPreviews(onProgress = () => {}) {
+  await pull();
+  for (let guard = 0; guard < 2000; guard++) {
+    const r = await api("POST", "/previews/backfill");
+    onProgress(r.pending);
+    if (!r.pending || (!r.done && !r.failed)) break;
+  }
+  await pull();
 }

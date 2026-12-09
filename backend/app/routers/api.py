@@ -10,7 +10,7 @@ from ..deps import api_token, api_user, api_user_allow_change
 from ..models import Token, User
 from ..schemas import ChangePasswordIn, LoginIn, SyncIn, UserSettings
 from ..security import hash_password, hash_token, new_token, verify_password
-from ..services import ai, archive
+from ..services import ai, archive, previews
 from ..services import sync as sync_service
 from ..services.search import search_bookmarks
 
@@ -101,6 +101,7 @@ def push(body: SyncIn, background: BackgroundTasks, user: User = Depends(api_use
     created: list[str] = []
     result = sync_service.sync(db, user, body, created, links_only=True)
     archive.schedule_auto_archive(background, user, created)  # first: the AI then reads the saved text
+    previews.schedule(background, user, created)
     ai.schedule_auto_tag(background, db, user, created)
     return result
 

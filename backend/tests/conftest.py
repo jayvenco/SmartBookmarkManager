@@ -4,6 +4,7 @@ import tempfile
 # Must be set before the app is imported (the DB path is fixed at import time).
 os.environ["SBM_DATA_DIR"] = tempfile.mkdtemp(prefix="sbm-test-")
 os.environ["SBM_FEED_INTERVAL_MIN"] = "0"  # no background poller in tests
+os.environ["SBM_AUTO_PREVIEW"] = "0"  # no outbound fetches in tests (one test switches it on with a fake fetcher)
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

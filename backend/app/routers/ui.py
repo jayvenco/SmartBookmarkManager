@@ -19,7 +19,7 @@ from ..deps import COOKIE_NAME, ui_admin, ui_user, ui_user_allow_change
 from ..models import Board, BoardShare, Bookmark, Collection, Feed, Highlight, Meta, Token, Usage, User
 from ..schemas import ChangePasswordIn, LoginIn, SyncIn
 from ..security import SESSION_TTL, hash_password, hash_token, new_token, sign_session, verify_password
-from ..services import ai, archive, feeds, fetcher, files, rules, semantic, shares
+from ..services import ai, archive, feeds, fetcher, files, previews, rules, semantic, shares
 from ..services import sync as sync_service
 from ..services.search import index_bookmark, search_bookmarks, unindex_bookmark
 from ..services.sync import next_rev
@@ -130,6 +130,7 @@ def web_push(body: SyncIn, background: BackgroundTasks, user: User = Depends(ui_
     created: list[str] = []
     result = sync_service.sync(db, user, body, created)
     archive.schedule_auto_archive(background, user, created)  # first: the AI then reads the saved text
+    previews.schedule(background, user, created)
     ai.schedule_auto_tag(background, db, user, created)
     return result
 
@@ -251,6 +252,7 @@ def delete_user(user_id: int, admin: User = Depends(ui_admin), db: Session = Dep
         unindex_bookmark(db, bid)
         files.remove(bid)
         files.remove_archive(bid)
+        previews.remove(bid)
     db.execute(delete(Bookmark).where(Bookmark.owner_id == u.id))
     db.execute(delete(Collection).where(Collection.owner_id == u.id))
     db.execute(delete(Board).where(Board.owner_id == u.id))
@@ -499,14 +501,15 @@ def download_file(bid: str, user: User = Depends(ui_user), db: Session = Depends
 
 @router.get("/prefs")
 def get_prefs(user: User = Depends(ui_user)):
-    return {"auto_archive": bool((user.settings or {}).get("auto_archive"))}
+    return {"auto_archive": bool((user.settings or {}).get("auto_archive")), "auto_preview": previews.wants_preview(user)}
 
 
 @router.put("/prefs")
 def put_prefs(body: dict, user: User = Depends(ui_user), db: Session = Depends(get_db)):
-    if "auto_archive" in body:
-        user.settings = {**(user.settings or {}), "auto_archive": bool(body["auto_archive"])}
-        db.commit()
+    for key in ("auto_archive", "auto_preview"):
+        if key in body:
+            user.settings = {**(user.settings or {}), key: bool(body[key])}
+    db.commit()
     return get_prefs(user)
 
 
@@ -855,3 +858,52 @@ def semantic_index(user: User = Depends(ui_user), db: Session = Depends(get_db))
         db.rollback()
         return {"ok": False, "error": str(e), "pending": len(todo)}
     return {"ok": True, "done": done, "pending": max(len(todo) - done, 0)}
+
+
+# --- preview images ------------------------------------------------------------------
+
+@router.get("/bookmarks/{bid}/preview")
+def get_preview(bid: str, user: User = Depends(ui_user), db: Session = Depends(get_db)):
+    bm = db.get(Bookmark, bid)
+    path = previews.path_for(bid)
+    if not bm or (bm.preview_at or 0) <= 0 or path is None or not path.is_file() or not shares.can_view(db, user, bm):
+        raise HTTPException(404, "not_found")
+    sniffed = files.sniff(path.read_bytes()[:16]) if path.stat().st_size else None
+    if not sniffed:
+        raise HTTPException(404, "not_found")
+    headers = {"X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=604800", "Content-Security-Policy": "default-src 'none'; sandbox"}
+    return FileResponse(path, media_type=sniffed[1], headers=headers)
+
+
+@router.get("/previews/status")
+def previews_status(user: User = Depends(ui_user), db: Session = Depends(get_db)):
+    return previews.counts(db, user)
+
+
+@router.post("/previews/backfill")
+def previews_backfill(user: User = Depends(ui_user), db: Session = Depends(get_db)):
+    """Fetch preview images for the next few of your bookmarks that have none; call until `pending` is 0."""
+    todo = previews.pending(db, user)
+    done = failed = 0
+    for bm in todo[:6]:
+        try:
+            if previews.cache_preview(db, bm):
+                done += 1
+            else:
+                failed += 1
+        except Exception:  # noqa: BLE001
+            db.rollback()
+            failed += 1
+    return {"done": done, "failed": failed, "pending": max(len(todo) - done - failed, 0)}
+
+
+@router.post("/previews/retry")
+def previews_retry(user: User = Depends(ui_user), db: Session = Depends(get_db)):
+    """Forget earlier failures so the backfill tries them again."""
+    rev = next_rev(db)
+    n = 0
+    for bm in db.scalars(select(Bookmark).where(Bookmark.owner_id == user.id, Bookmark.preview_at == -1)):
+        bm.preview_at, bm.rev = 0, rev
+        n += 1
+    db.commit()
+    return {"reset": n}
