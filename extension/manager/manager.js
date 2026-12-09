@@ -116,6 +116,28 @@ function toggleTag(tag) {
   render();
 }
 
+function hueOf(text) {
+  let n = 0;
+  for (const ch of String(text)) n = (n * 31 + ch.codePointAt(0)) >>> 0;
+  return n % 360;
+}
+
+/** Square-ish preview on top of a card: the page image, or a coloured tile with the favicon or first letter. */
+function preview(b, domain) {
+  const box = el("div", { className: "preview" });
+  box.style.setProperty("--h", hueOf(domain));
+  const tile = () => {
+    box.replaceChildren(el("div", { className: "tile" }, b.favicon ? Object.assign(el("img", { alt: "", src: b.favicon }), { onerror: function () { this.replaceWith(domain.slice(0, 1).toUpperCase()); } }) : domain.replace(/^www\./, "").slice(0, 1).toUpperCase()));
+  };
+  if (b.image && /^https?:/i.test(b.image)) {
+    const img = el("img", { alt: "", loading: "lazy", referrerPolicy: "no-referrer", src: b.image });
+    img.addEventListener("error", tile);
+    box.append(img);
+  } else tile();
+  box.addEventListener("click", () => openBookmark(b));
+  return box;
+}
+
 function renderList() {
   const rows = visibleBookmarks();
   const colName = new Map(data.collections.map((c) => [c.id, c.name]));
@@ -148,7 +170,11 @@ function renderList() {
         usage?.count ? el("span", {}, `${usage.count}× opened`) : null,
         edit
       );
-      return el("li", { className: `row ${b.status}` }, el("div", {}, title, sub), side);
+      const domain = domainOf(b.url) || b.url;
+      const catName = b.collection_id ? colName.get(b.collection_id) : "";
+      const card = el("li", { className: `row ${b.status}` + (catName ? " categorized" : "") }, preview(b, domain), el("div", { className: "body" }, title, sub, side));
+      card.style.setProperty("--cat", catName ? `hsl(${hueOf(catName)} 65% 55%)` : "var(--border)");
+      return card;
     })
   );
 }

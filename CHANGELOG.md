@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.2
+
+- Extension 0.3.2: the manager / new tab page shows bookmarks as a grid of almost square cards, like the web app, with the page image (or a coloured tile with the favicon) on top. Every category gets its own outline colour; uncategorized bookmarks keep a neutral outline.
+
 ## 0.14.1
 
 - Extension 0.3.1: choose the auto-sync interval in the extension options (off, 5, 15, 30 or 60 minutes; default stays 5). The web app already refreshes itself every 30 seconds.
