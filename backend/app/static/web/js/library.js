@@ -30,6 +30,7 @@ export function initLibrary(root) {
   const panel = h("div", { class: "view-panel hidden" },
     slider("Card size", "cardSize", "Small", "Large"),
     slider("Spacing", "gap", "Tight", "Airy"),
+    h("label", { class: "check" }, h("input", { type: "checkbox", checked: view.catColors, onchange: (e) => setView({ catColors: e.target.checked }) }), "Colour outline per category"),
     h("button", { class: "btn sm", type: "button", onclick: () => { setView({ cardSize: 3, gap: 3 }); panel.querySelectorAll("input").forEach((i) => (i.value = "3")); } }, "Reset"));
   const viewBtn = h("button", { class: "icon-btn", type: "button", title: "View options: card size and spacing", onclick: (e) => { e.stopPropagation(); panel.classList.toggle("hidden"); } }, icon("settings"));
   const viewMenu = h("div", { class: "view-menu" }, viewBtn, panel);
@@ -158,7 +159,8 @@ function cardEl(b) {
     onclick: (e) => { e.stopPropagation(); saveBookmark({ pinned: !b.pinned }, b); } }, icon("pin"));
   const tags = (b.tags || []).slice(0, 4);
 
-  const card = h("div", { class: "card" + (view.selected === b.id ? " sel" : "") + (picked ? " picked" : ""), draggable: true, dataset: { id: b.id } },
+  const outline = view.catColors && catName;
+  const card = h("div", { class: "card" + (outline ? " cat-outline" : "") + (view.selected === b.id ? " sel" : "") + (picked ? " picked" : ""), draggable: true, dataset: { id: b.id } },
     previewEl(b),
     h("div", { class: "card-head" },
       favTile(b),
@@ -206,5 +208,6 @@ function cardEl(b) {
     card.classList.add("dragging");
   });
   card.addEventListener("dragend", () => { card.classList.remove("dragging"); setTimeout(() => (dnd.ids = []), 50); });
+  if (outline) card.style.setProperty("--cat", `hsl(${hueOf(catName)} 65% 55%)`);
   return card;
 }

@@ -3,7 +3,7 @@ import { api } from "./api.js";
 import { setView } from "./view.js";
 import { h, toast } from "./utils.js";
 
-const VIEW_KEYS = ["sort", "layout", "cardSize", "gap", "sidebar", "detail"];
+const VIEW_KEYS = ["sort", "layout", "cardSize", "gap", "catColors", "sidebar", "detail"];
 
 export async function exportSettings() {
   const server = await api("GET", "/settings-export");

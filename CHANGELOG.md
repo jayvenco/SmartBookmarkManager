@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.0
+
+- View options (toolbar) has a new switch "Colour outline per category": every category gets its own outline colour on the cards. Off by default; it is part of the exported settings.
+
 ## 0.14.2
 
 - Extension 0.3.2: the manager / new tab page shows bookmarks as a grid of almost square cards, like the web app, with the page image (or a coloured tile with the favicon) on top. Every category gets its own outline colour; uncategorized bookmarks keep a neutral outline.

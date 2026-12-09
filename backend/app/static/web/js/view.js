@@ -19,6 +19,7 @@ export const view = {
   layout: store("layout", "grid"),
   cardSize: store("cardSize", 3), // 1 (small) .. 5 (large)
   gap: store("gap", 3), // 1 (tight) .. 5 (airy)
+  catColors: store("catColors", false), // coloured card outline per category
   sidebar: store("sidebar", true),
   detail: store("detail", true),
   selected: null, // bookmark id shown in the detail panel
@@ -32,7 +33,7 @@ export function setView(patch) {
   const filterChanged = ["mode", "category", "board", "smart", "q", "status", "sort"].some((k) => k in patch && patch[k] !== view[k]);
   Object.assign(view, patch);
   if (filterChanged) view.limit = 120;
-  for (const k of ["sort", "layout", "sidebar", "detail", "cardSize", "gap"]) if (k in patch) saveStore(k, view[k]);
+  for (const k of ["sort", "layout", "sidebar", "detail", "cardSize", "gap", "catColors"]) if (k in patch) saveStore(k, view[k]);
   refreshContentHits();
   emit("view");
 }
