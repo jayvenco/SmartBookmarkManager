@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.2
+
+- Extension 0.3.0: a new tab now opens your bookmark overview (the extension's manager page, which also works offline). Edge asks once whether to keep this change. To get the normal new tab back, remove or disable the extension at `edge://extensions`, or remove the `chrome_url_overrides` line from `extension/manifest.json` before loading it.
+
 ## 0.10.1
 
 - Fix: the extension could not connect (`csrf_blocked`) when the same browser was also logged in to the web app. The CSRF check now applies only to the cookie-based `/ui/*` endpoints; `/api/v1/*` uses Bearer tokens only.
