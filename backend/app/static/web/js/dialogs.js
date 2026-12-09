@@ -7,7 +7,7 @@ import {
   addToBoard, canAddToBoard, canEdit, pull, categoryAndDescendants, categoryTree, findByUrl, removeBookmarks, removeBoard,
   removeCategory, saveBoard, saveBookmark, saveCategory, state, updateBookmarks,
 } from "./state.js";
-import { h, looksLikeUrl, normalizeUrl, toast } from "./utils.js";
+import { h, looksLikeUrl, normalizeUrl, toast, uuid } from "./utils.js";
 
 /** Opens a modal built by `build(close)`. Resolves with whatever `close(value)` is called with. */
 export function openModal(build) {
@@ -60,7 +60,7 @@ export function bookmarkDialog({ existing = null, url = "", kind: wanted = "link
   return openModal((close) => {
     const isLink = kind === "link";
     const isNote = kind === "note";
-    const newId = existing?.id || crypto.randomUUID();
+    const newId = existing?.id || uuid();
     const editable = existing ? canEdit(existing) : true;
     let image = existing?.image || "";
     let favicon = existing?.favicon || "";
@@ -195,7 +195,7 @@ export function fileDialog({ file = null } = {}) {
       if (f.size > MAX_UPLOAD_MB * 1048576) { err.textContent = UPLOAD_ERRORS.file_too_large; return; }
       submit.disabled = true;
       submit.textContent = "Uploading…";
-      const id = crypto.randomUUID();
+      const id = uuid();
       saveBookmark({ id, kind: kindOfFile(f), url: `sbm://file/${id}`, title: title.value.trim() || f.name, tags: chips.get(), collection_id: cat.value || null, notes: notes.value.trim() });
       try {
         await uploadFile(id, f);

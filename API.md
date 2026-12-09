@@ -80,6 +80,8 @@ Needs an embeddings provider in the admin AI settings (`embed_provider` `openai|
 
 `POST /ui/bookmarks/{id}/archive` saves or refreshes the copy (`{ok, archived_at}` or `{ok:false, error}` with `blocked_address`, `unreachable`, `not_html`, `no_content`, `http_<code>`, ...), `GET` returns `{url, title, site, saved_at, blocks: [{t: h1|h2|h3|h4|p|li|quote|pre|img, x, src?}]}`, `DELETE` removes it. `archived_at` is read-only in sync. `GET/POST /ui/bookmarks/{id}/highlights` (`{text, note?}`), `PATCH/DELETE /ui/highlights/{id}`. `GET/PUT /ui/prefs` `{auto_archive}`.
 
+`POST /ui/discover` `{focus?}` returns `{sites: [{title, url, reason}]}` from the AI provider (409 `ai_not_configured` / `no_bookmarks`, 429, 502 provider errors).
+
 `GET /ui/settings-export` returns personal preferences (`auto_archive`, `auto_preview`, `ai_auto_tag`, `preview_source`, `smart_lists`, `rules`); `POST /ui/settings-import` accepts the same object (400 `invalid_settings`). No secrets.
 
 ## Notes and files (cookie-only, web UI)

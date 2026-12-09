@@ -318,3 +318,15 @@ def test_auto_summary_only_when_enabled(client, admin, fake_model, monkeypatch):
     assert client.get("/ui/ai-status").json()["summaries"] is True
     push(client, admin, bookmarks=[bm("bm-00000002", url="https://b.test")])
     assert pull(client, admin)["bm-00000002"]["summary"] == "auto"
+
+
+def test_discover_parse_filters_known_and_bad_urls():
+    from app.services import discover
+    raw = 'Sure! [{"title":"A","url":"https://www.known.com/x","reason":"r"},{"title":"B","url":"https://new.org","reason":"b"},{"title":"C","url":"javascript:alert(1)"},{"title":"D","url":"https://new.org/dup"}]'
+    out = discover.parse(raw, {"known.com"})
+    assert [s["url"] for s in out] == ["https://new.org"]
+
+
+def test_discover_needs_ai(client, admin):
+    cookie_login(client)
+    assert client.post("/ui/discover", headers=H, json={}).status_code == 409

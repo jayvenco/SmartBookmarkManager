@@ -143,3 +143,12 @@ export function store(key, fallback) {
 export function saveStore(key, value) {
   try { localStorage.setItem("sbm." + key, JSON.stringify(value)); } catch (_) {}
 }
+
+/** RFC 4122 v4 id. crypto.randomUUID() only exists on HTTPS/localhost, but the app is often used over plain http on a LAN. */
+export function uuid() {
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const x = [...b].map((n) => n.toString(16).padStart(2, "0")).join("");
+  return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`;
+}

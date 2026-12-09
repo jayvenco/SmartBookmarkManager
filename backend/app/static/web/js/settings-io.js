@@ -1,14 +1,16 @@
 // Export / import of personal settings (server preferences, smart lists, rules + this browser's look).
 import { api } from "./api.js";
 import { setView } from "./view.js";
+import { applyText } from "./settings.js";
 import { h, toast } from "./utils.js";
 
+const TEXT_KEYS = ["font", "fs", "tagScale"];
 const VIEW_KEYS = ["sort", "layout", "cardSize", "gap", "catColors", "sidebar", "detail"];
 
 export async function exportSettings() {
   const server = await api("GET", "/settings-export");
   const browser = { theme: document.documentElement.getAttribute("data-theme") || "midnight" };
-  for (const k of VIEW_KEYS) {
+  for (const k of [...VIEW_KEYS, ...TEXT_KEYS]) {
     try { const v = localStorage.getItem("sbm." + k); if (v != null) browser[k] = JSON.parse(v); } catch (_) { /* skip */ }
   }
   const blob = new Blob([JSON.stringify({ format: "sbm-settings", version: 1, exported_at: new Date().toISOString(), server, browser }, null, 2)], { type: "application/json" });
@@ -36,6 +38,7 @@ export function importSettings() {
       const patch = {};
       for (const k of VIEW_KEYS) if (k in b) patch[k] = b[k];
       setView(patch);
+      applyText(Object.fromEntries(TEXT_KEYS.filter((k) => k in b).map((k) => [k, b[k]])));
       toast("Settings imported");
       setTimeout(() => location.reload(), 600);
     } catch (e) {

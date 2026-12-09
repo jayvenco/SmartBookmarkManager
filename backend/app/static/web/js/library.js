@@ -3,10 +3,11 @@ import { ai, tagBookmarks } from "./ai.js";
 import { favTile, openBookmark, tagChip } from "./bm.js";
 import { bookmarkDialog, boardDialog, confirmBox, fileDialog, moveDialog, searchHelp, smartDialog } from "./dialogs.js";
 import { KIND_LABEL, fileUrl, fmtSize } from "./files.js";
+import { openDiscover } from "./discover.js";
 import { openImporter } from "./importer.js";
 import { dnd } from "./sidebar.js";
 import { canEdit, removeBookmarks, removeFromBoard, saveBookmark, state, usageOf } from "./state.js";
-import { domainOf, fmtDate, h, hueOf, icon, toast } from "./utils.js";
+import { domainOf, fmtDate, h, hueOf, icon, looksLikeUrl, toast } from "./utils.js";
 import { CARD_MIN, GAPS, SORT_LABELS, resetFilters, setView, toggleTag, view, visibleBookmarks } from "./view.js";
 
 let els = {};
@@ -45,9 +46,25 @@ export function initLibrary(root) {
       h("button", { class: "btn primary", type: "button", onclick: () => bookmarkDialog() }, icon("plus"), "New bookmark"),
       h("button", { class: "btn", type: "button", onclick: () => bookmarkDialog({ kind: "note" }) }, icon("edit"), "Note"),
       h("button", { class: "btn", type: "button", onclick: () => fileDialog() }, icon("upload"), "File"),
+      h("button", { class: "btn", type: "button", title: "Website suggestions based on your bookmarks", onclick: () => openDiscover() }, icon("globe"), "Discover"),
       selectBtn,
       h("button", { class: "btn", type: "button", onclick: () => openImporter() }, icon("upload"), "Import")),
     results);
+  // Drag a link or address from the browser (address bar, another page) onto the library to start a new bookmark.
+  const droppedUrl = (dt) => {
+    const raw = (dt.getData("text/uri-list") || dt.getData("text/plain") || "").split("\n").find((l) => l.trim() && !l.startsWith("#")) || "";
+    return looksLikeUrl(raw);
+  };
+  const external = (e) => !dnd.ids.length && [...(e.dataTransfer?.types || [])].some((t) => t === "text/uri-list" || t === "text/plain");
+  root.addEventListener("dragover", (e) => { if (external(e)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; root.classList.add("drop-url"); } });
+  root.addEventListener("dragleave", (e) => { if (!root.contains(e.relatedTarget)) root.classList.remove("drop-url"); });
+  root.addEventListener("drop", (e) => {
+    root.classList.remove("drop-url");
+    if (!external(e)) return;
+    e.preventDefault();
+    const url = droppedUrl(e.dataTransfer);
+    if (url) bookmarkDialog({ url }); else toast("That does not look like a web address.", "error");
+  });
   els = { filter, status, sort, gridBtn, listBtn, selectBtn, results };
   renderLibrary();
 }

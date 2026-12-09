@@ -1,7 +1,7 @@
 // Data layer of the web app: in-memory maps, optimistic edits and a write-through sync
 // against /ui/sync (the same engine as the extension, so both stay consistent).
 import { api, ApiError } from "./api.js";
-import { normalizeTags, normalizeUrl } from "./utils.js";
+import { normalizeTags, normalizeUrl, uuid } from "./utils.js";
 
 export const state = {
   user: null,
@@ -179,7 +179,7 @@ const nextStamp = (prev) => Math.max(Date.now(), (prev?.updated_at || 0) + 1);
 export function newBookmark(fields) {
   const now = Date.now();
   return {
-    id: crypto.randomUUID(), owner_id: state.user.id, scope: "private", url: "", title: "", description: "", notes: "",
+    id: uuid(), owner_id: state.user.id, scope: "private", url: "", title: "", description: "", notes: "",
     favicon: "", image: "", kind: "link", collection_id: null, status: "unread", tags: [], starred: false, pinned: false, boards: [],
     created_at: now, updated_at: now, deleted: false, ...fields,
   };
@@ -240,7 +240,7 @@ export function saveCategory(patch, existing = null) {
   const now = Date.now();
   const rec = existing
     ? { ...existing, ...patch }
-    : { id: crypto.randomUUID(), owner_id: state.user.id, scope: "private", parent_id: null, created_at: now, ...patch };
+    : { id: uuid(), owner_id: state.user.id, scope: "private", parent_id: null, created_at: now, ...patch };
   rec.updated_at = nextStamp(existing);
   rec.deleted = false;
   state.categories.set(rec.id, rec);
@@ -294,7 +294,7 @@ export function saveBoard(patch, existing = null) {
   const now = Date.now();
   const rec = existing
     ? { ...existing, ...patch }
-    : { id: crypto.randomUUID(), owner_id: state.user.id, scope: "private", emoji: "", color: "", created_at: now, ...patch };
+    : { id: uuid(), owner_id: state.user.id, scope: "private", emoji: "", color: "", created_at: now, ...patch };
   rec.updated_at = nextStamp(existing);
   rec.deleted = false;
   state.boards.set(rec.id, rec);

@@ -9,7 +9,7 @@ import { openModal } from "./dialogs.js";
 import { exportJson, openImporter } from "./importer.js";
 import { exportSettings, importSettings } from "./settings-io.js";
 import { snapshot, state } from "./state.js";
-import { h, icon, saveStore, toast } from "./utils.js";
+import { h, icon, saveStore, store, toast } from "./utils.js";
 
 export const THEMES = [
   { id: "midnight", label: "Midnight", color: "#3b82f6" },
@@ -21,6 +21,36 @@ export const THEMES = [
 export function applyTheme(id) {
   document.documentElement.setAttribute("data-theme", id);
   try { localStorage.setItem("sbm.theme", id); } catch (_) {}
+}
+
+export const FONTS = [
+  ["System default", 'system-ui, -apple-system, "Segoe UI", sans-serif'],
+  ["Arial / Helvetica", 'Arial, Helvetica, sans-serif'],
+  ["Verdana", 'Verdana, Geneva, sans-serif'],
+  ["Trebuchet", '"Trebuchet MS", sans-serif'],
+  ["Georgia (serif)", 'Georgia, "Times New Roman", serif'],
+  ["Monospace", 'ui-monospace, "SF Mono", Menlo, Consolas, monospace'],
+];
+export const FONT_SIZES = [11, 12, 13, 14, 15, 16, 18];
+export const TAG_SIZES = [["50%", 0.5], ["75%", 0.75], ["100%", 1]];
+
+export function applyText({ font, fs, tagScale }) {
+  const r = document.documentElement.style;
+  if (font !== undefined) { r.setProperty("--font", font); saveStore("font", font); }
+  if (fs !== undefined) { r.setProperty("--fs", fs + "px"); saveStore("fs", fs); }
+  if (tagScale !== undefined) { r.setProperty("--tag-scale", String(tagScale)); saveStore("tagScale", tagScale); }
+}
+
+function textBox() {
+  const font = h("select", { onchange: () => applyText({ font: font.value }) }, FONTS.map(([n, v]) => h("option", { value: v }, n)));
+  font.value = store("font", FONTS[0][1]);
+  const size = h("select", { onchange: () => applyText({ fs: Number(size.value) }) }, FONT_SIZES.map((n) => h("option", { value: String(n) }, n + " px" + (n === 13 ? " (default)" : ""))));
+  size.value = String(store("fs", 13));
+  const tags = h("select", { onchange: () => applyText({ tagScale: Number(tags.value) }) }, TAG_SIZES.map(([n, v]) => h("option", { value: String(v) }, n + (v === 0.5 ? " (default)" : ""))));
+  tags.value = String(store("tagScale", 0.5));
+  return h("div", { class: "field" }, "Text",
+    h("div", { class: "row2" }, h("label", { class: "field" }, "Font", font), h("label", { class: "field" }, "Size", size)),
+    h("label", { class: "field" }, "Tag size", tags));
 }
 
 function previewBox() {
@@ -100,6 +130,7 @@ export async function openSettings({ onLogout }) {
       h("h3", {}, "Settings"),
       h("div", { class: "muted" }, `Signed in as ${state.user.username} (${state.user.role})`),
       h("label", { class: "field" }, "Theme", themeBox),
+      textBox(),
       h("label", { class: "field" }, "Offline",
         (() => {
           const box = h("input", { type: "checkbox", checked: offlineEnabled(), onchange: async () => {

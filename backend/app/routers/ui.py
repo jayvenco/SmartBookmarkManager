@@ -19,7 +19,7 @@ from ..deps import COOKIE_NAME, ui_admin, ui_user, ui_user_allow_change
 from ..models import Board, BoardShare, Bookmark, Collection, Feed, Highlight, Meta, Token, Usage, User
 from ..schemas import ChangePasswordIn, LoginIn, SyncIn
 from ..security import SESSION_TTL, hash_password, hash_token, new_token, sign_session, verify_password
-from ..services import ai, archive, feeds, fetcher, files, previews, rules, screenshot, semantic, shares
+from ..services import ai, archive, discover, feeds, fetcher, files, previews, rules, screenshot, semantic, shares
 from ..services import sync as sync_service
 from ..services.search import index_bookmark, search_bookmarks, unindex_bookmark
 from ..services.sync import next_rev
@@ -353,6 +353,27 @@ class AITagIn(BaseModel):
 
 
 _TAGS: dict[int, list[float]] = {}
+_DISCOVER: dict[int, float] = {}
+
+
+class DiscoverIn(BaseModel):
+    focus: str = Field(default="", max_length=100)
+
+
+@router.post("/discover")
+def discover_sites(body: DiscoverIn, user: User = Depends(ui_user), db: Session = Depends(get_db)):
+    """Suggest websites based on the user's bookmarks. Titles, domains and tags go to the AI provider."""
+    cfg = ai.load_config(db)
+    if not ai.is_enabled(cfg):
+        raise HTTPException(409, "ai_not_configured")
+    now = time.time()
+    if now - _DISCOVER.get(user.id, 0) < 5:
+        raise HTTPException(429, "too_many_requests")
+    _DISCOVER[user.id] = now
+    try:
+        return {"sites": discover.suggest(db, user.id, cfg, body.focus.strip())}
+    except ai.AIError as e:
+        raise HTTPException(409 if str(e) == "no_bookmarks" else 502, str(e)) from None
 
 
 @router.post("/ai/tag")

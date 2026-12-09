@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.16.0
+
+- Fix: "New bookmark" and "Note" did nothing when the app is opened over plain http on a LAN address. The browser only offers `crypto.randomUUID()` on HTTPS/localhost; the app now makes its own ids.
+- Settings > Text: choose the font and the text size (default 13 px). Tag size is adjustable too (default 50%, with the text). All of it is part of the exported settings.
+- Compacter text: tighter line spacing and card spacing; the card preview is half as tall.
+- Drag a link or address (from the address bar or another page) onto the library to start a new bookmark with that URL.
+- New **Discover** button: an AI provider suggests websites based on your tags, favourite domains and recent titles (optionally focused on a topic). `POST /ui/discover`.
+
 ## 0.15.0
 
 - View options (toolbar) has a new switch "Colour outline per category": every category gets its own outline colour on the cards. Off by default; it is part of the exported settings.
