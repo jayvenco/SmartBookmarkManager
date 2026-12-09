@@ -7,7 +7,7 @@ import { openImporter } from "./importer.js";
 import { dnd } from "./sidebar.js";
 import { canEdit, removeBookmarks, removeFromBoard, saveBookmark, state, usageOf } from "./state.js";
 import { domainOf, fmtDate, h, hueOf, icon, toast } from "./utils.js";
-import { SORT_LABELS, resetFilters, setView, toggleTag, view, visibleBookmarks } from "./view.js";
+import { CARD_MIN, GAPS, SORT_LABELS, resetFilters, setView, toggleTag, view, visibleBookmarks } from "./view.js";
 
 let els = {};
 let shownIds = [];
@@ -23,11 +23,23 @@ export function initLibrary(root) {
   const listBtn = h("button", { type: "button", title: "List", onclick: () => setView({ layout: "list" }) }, icon("list"));
   const selectBtn = h("button", { class: "btn", type: "button", onclick: () => toggleSelectMode() }, icon("select"), "Select");
   const results = h("div", {});
+  const slider = (label, key, left, right) => {
+    const input = h("input", { type: "range", min: "1", max: "5", step: "1", value: String(view[key]), "aria-label": label, oninput: (e) => setView({ [key]: Number(e.target.value) }) });
+    return h("label", { class: "view-opt" }, h("span", {}, label), input, h("span", { class: "view-ends muted" }, h("span", {}, left), h("span", {}, right)));
+  };
+  const panel = h("div", { class: "view-panel hidden" },
+    slider("Card size", "cardSize", "Small", "Large"),
+    slider("Spacing", "gap", "Tight", "Airy"),
+    h("button", { class: "btn sm", type: "button", onclick: () => { setView({ cardSize: 3, gap: 3 }); panel.querySelectorAll("input").forEach((i) => (i.value = "3")); } }, "Reset"));
+  const viewBtn = h("button", { class: "icon-btn", type: "button", title: "View options: card size and spacing", onclick: (e) => { e.stopPropagation(); panel.classList.toggle("hidden"); } }, icon("settings"));
+  const viewMenu = h("div", { class: "view-menu" }, viewBtn, panel);
+  document.addEventListener("click", (e) => { if (!viewMenu.contains(e.target)) panel.classList.add("hidden"); });
 
   root.replaceChildren(
     h("div", { class: "toolbar" },
       h("div", { class: "filter" }, icon("search"), filter, h("button", { class: "icon-btn", type: "button", title: "Search help", onclick: searchHelp }, "?")), status, sort,
-      h("div", { class: "seg" }, gridBtn, listBtn)),
+      h("div", { class: "seg" }, gridBtn, listBtn),
+      viewMenu),
     h("div", { class: "actions-row" },
       h("button", { class: "btn primary", type: "button", onclick: () => bookmarkDialog() }, icon("plus"), "New bookmark"),
       h("button", { class: "btn", type: "button", onclick: () => bookmarkDialog({ kind: "note" }) }, icon("edit"), "Note"),
@@ -54,6 +66,8 @@ export function renderLibrary() {
   els.gridBtn.classList.toggle("active", view.layout === "grid");
   els.listBtn.classList.toggle("active", view.layout === "list");
   els.selectBtn.classList.toggle("active", view.selectMode);
+  els.results.style.setProperty("--card-min", CARD_MIN[view.cardSize] + "px");
+  els.results.style.setProperty("--gap", GAPS[view.gap] + "px");
 
   const rows = visibleBookmarks();
   shownIds = rows.map((b) => b.id);

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.13.0
+
+Card layout options.
+
+- Preview blocks are less wide and more square (4:3 instead of a wide strip).
+- **View options** button next to the grid/list switch: *Card size* (5 steps) and *Spacing* between cards (5 steps), remembered per browser, with a Reset button.
+- The **list layout** (the second button next to the options) now shows a small preview thumbnail at the start of every row.
+
 ## 0.12.0
 
 Screenshots as preview, or the favicon.

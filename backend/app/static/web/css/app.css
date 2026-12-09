@@ -95,7 +95,7 @@ button.tag:hover { filter: brightness(1.2); }
 .bulkbar { position: sticky; top: -14px; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; margin-bottom: 12px; background: var(--card-hover); border: 1px solid var(--accent); border-radius: 10px; box-shadow: var(--shadow); }
 
 /* ---------- cards ---------- */
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); gap: 12px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--card-min, 255px), 1fr)); gap: var(--gap, 12px); }
 .card { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; cursor: pointer; transition: border-color .12s, background .12s; min-width: 0; }
 .card:hover { background: var(--card-hover); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
 .card.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
@@ -120,7 +120,7 @@ button.tag:hover { filter: brightness(1.2); }
 .fav.lg { width: 48px; height: 48px; border-radius: 12px; font-size: 20px; }
 
 /* list layout */
-.list { display: grid; gap: 6px; }
+.list { display: grid; gap: calc(var(--gap, 12px) / 2); }
 .list .card { flex-direction: row; align-items: center; gap: 12px; padding: 8px 12px; }
 .list .card-head { flex: 2 1 230px; min-width: 0; align-items: center; }
 .list .card-title { -webkit-line-clamp: 1; }
@@ -229,7 +229,7 @@ dialog.modal:has(.reader) { width: min(860px, 96vw); }
 .row3 { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 8px; }
 .related-link { display: block; padding: 3px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* ---------- card previews (grid) ---------- */
-.card-preview { position: relative; height: 150px; margin: -12px -12px 0; border-radius: 12px 12px 0 0; overflow: hidden; background: linear-gradient(135deg, hsl(var(--h, 210) 45% 30%), hsl(calc(var(--h, 210) + 40) 50% 18%)); }
+.card-preview { position: relative; aspect-ratio: 4 / 3; margin: -12px -12px 0; border-radius: 12px 12px 0 0; overflow: hidden; background: linear-gradient(135deg, hsl(var(--h, 210) 45% 30%), hsl(calc(var(--h, 210) + 40) 50% 18%)); }
 .card-preview img.cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .card-preview .badge { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 5px; border-radius: 12px; background: color-mix(in srgb, var(--bg) 78%, transparent); backdrop-filter: blur(6px); display: flex; box-shadow: var(--shadow); }
 .card-preview .badge .fav { width: 32px; height: 32px; }
@@ -237,5 +237,14 @@ dialog.modal:has(.reader) { width: min(860px, 96vw); }
 .preview-fallback .fav { width: 56px; height: 56px; font-size: 24px; border-radius: 16px; }
 .card-preview .formats { position: absolute; right: 8px; bottom: 6px; display: flex; gap: 6px; padding: 3px 6px; border-radius: 8px; background: color-mix(in srgb, var(--bg) 70%, transparent); color: var(--muted); }
 .grid .card-head .fav { display: none; }
-.list .card-preview { display: none; }
+.list .card { overflow: hidden; min-height: 56px; }
+.list .card-preview { flex: none; align-self: stretch; width: 72px; aspect-ratio: auto; height: auto; margin: -8px 0 -8px -12px; border-radius: 0; }
+.list .card-preview .badge, .list .card-preview .formats { display: none; }
+.list .preview-fallback .fav { width: 30px; height: 30px; font-size: 14px; border-radius: 9px; }
+.list .card-head .fav { display: none; }
 .grid .card-title { color: var(--accent); }
+.view-menu { position: relative; display: inline-flex; margin-left: 6px; }
+.view-panel { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; display: grid; gap: 12px; width: 230px; padding: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow); backdrop-filter: blur(14px); }
+.view-opt { display: grid; gap: 4px; font-size: 12px; }
+.view-opt input[type=range] { width: 100%; accent-color: var(--accent); }
+.view-ends { display: flex; justify-content: space-between; font-size: 11px; }

@@ -17,6 +17,8 @@ export const view = {
   q: "",
   sort: store("sort", "recent"),
   layout: store("layout", "grid"),
+  cardSize: store("cardSize", 3), // 1 (small) .. 5 (large)
+  gap: store("gap", 3), // 1 (tight) .. 5 (airy)
   sidebar: store("sidebar", true),
   detail: store("detail", true),
   selected: null, // bookmark id shown in the detail panel
@@ -30,7 +32,7 @@ export function setView(patch) {
   const filterChanged = ["mode", "category", "board", "smart", "q", "status", "sort"].some((k) => k in patch && patch[k] !== view[k]);
   Object.assign(view, patch);
   if (filterChanged) view.limit = 120;
-  for (const k of ["sort", "layout", "sidebar", "detail"]) if (k in patch) saveStore(k, view[k]);
+  for (const k of ["sort", "layout", "sidebar", "detail", "cardSize", "gap"]) if (k in patch) saveStore(k, view[k]);
   refreshContentHits();
   emit("view");
 }
@@ -48,6 +50,9 @@ export function resetFilters() {
   view.limit = 120;
   emit("view");
 }
+
+export const CARD_MIN = [0, 150, 200, 255, 320, 400]; // px, indexed by view.cardSize
+export const GAPS = [0, 4, 8, 12, 18, 28]; // px, indexed by view.gap
 
 const DAY = 86400000;
 
