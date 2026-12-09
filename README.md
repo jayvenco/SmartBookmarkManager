@@ -10,7 +10,7 @@ Self-hosted bookmark manager: an Edge (Chromium, Manifest V3) extension plus a s
 
 - Three-column library: categories tree, collections, tags, cards or list, detail panel with notes, read status, preview and usage.
 - `Ctrl/Cmd+K` Spotlight: search everything, or paste a URL to save it. Page title, description, image and icon are fetched by the server.
-- Star, pin, bulk select (`Shift`/`Ctrl` click), move, delete, drag bookmarks onto categories and collections, import (HTML, JSON, CSV) and JSON export.
+- Star, pin, bulk select (`Shift`/`Ctrl` click), move, delete, drag bookmarks onto categories and collections, import (HTML, JSON, CSV) and JSON export. Settings can be exported and imported in another browser (theme, view options, smart lists, rules).
 - Four themes (Midnight, Daylight, Ocean, Graphite).
 - Same data and sync engine as the extension, so both always show the same library.
 

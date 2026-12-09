@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.0
+
+- Fix: the Open icon and double-click on a note did nothing visible (they only selected it). They now open the note in the editor.
+- Settings > "Move settings to another browser or server": export your theme, view options (layout, card size, spacing), smart lists, rules and preferences to a JSON file and import it in another browser or on another server. No bookmarks, keys or passwords are included.
+
 ## 0.13.1
 
 - Fix: the text "null" appeared in the top-left corner of preview blocks.

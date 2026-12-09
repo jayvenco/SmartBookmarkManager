@@ -35,3 +35,16 @@ def test_smart_lists_roundtrip_validate_and_survive_api_settings(client, admin):
     r = client.get("/api/v1/settings", headers=admin).json()
     assert client.put("/api/v1/settings", headers=admin, json=r).status_code == 200
     assert client.get("/ui/smart-lists").json() == {"lists": lists}
+
+
+def test_settings_export_import_roundtrip(client, admin):
+    cookie_login(client)
+    lists = [{"id": "s1", "name": "Py", "query": "tag:py"}]
+    assert client.put("/ui/smart-lists", headers=H, json={"lists": lists}).status_code == 200
+    client.put("/ui/prefs", headers=H, json={"auto_archive": True})
+    exported = client.get("/ui/settings-export").json()
+    assert exported["auto_archive"] is True and exported["smart_lists"][0]["name"] == "Py"
+    client.put("/ui/smart-lists", headers=H, json={"lists": []})
+    r = client.post("/ui/settings-import", headers=H, json=exported)
+    assert r.status_code == 200 and r.json()["smart_lists"][0]["name"] == "Py"
+    assert client.post("/ui/settings-import", headers=H, json={"rules": "nope"}).status_code == 400

@@ -7,6 +7,7 @@ import { aiProviderForm } from "./ai-admin.js";
 import { api } from "./api.js";
 import { openModal } from "./dialogs.js";
 import { exportJson, openImporter } from "./importer.js";
+import { exportSettings, importSettings } from "./settings-io.js";
 import { snapshot, state } from "./state.js";
 import { h, icon, saveStore, toast } from "./utils.js";
 
@@ -128,6 +129,11 @@ export async function openSettings({ onLogout }) {
       h("div", { class: "modal-actions" },
         h("button", { class: "btn", type: "button", onclick: () => { close(); openImporter(); } }, icon("upload"), "Import"),
         h("button", { class: "btn", type: "button", onclick: exportJson }, icon("download"), "Export JSON")),
+      h("div", { class: "field" }, "Move settings to another browser or server",
+        h("div", { class: "note" }, "Theme, view options, smart lists, rules and preferences. No bookmarks, keys or passwords. Import the file in the other browser after you log in."),
+        h("div", { class: "modal-actions" },
+          h("button", { class: "btn", type: "button", onclick: () => exportSettings().catch(() => toast("Could not export settings.", "error")) }, icon("download"), "Export settings"),
+          h("button", { class: "btn", type: "button", onclick: importSettings }, icon("upload"), "Import settings"))),
       h("div", { class: "field" }, "Browser extension (Edge, Chrome, Brave)",
         h("div", { class: "note" }, "1. Download and unzip. 2. Open edge://extensions, enable Developer mode, click Load unpacked and pick the unzipped folder. 3. In the extension options enter this server's address and your login."),
         h("a", { class: "btn", href: "/ui/extension.zip", download: "smart-bookmark-extension.zip" }, icon("download"), "Download extension")),

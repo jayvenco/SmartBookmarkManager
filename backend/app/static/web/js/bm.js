@@ -21,7 +21,7 @@ export function tagChip(tag, onclick, active = false, byAi = false) {
 
 /** Opens the page in a new tab and counts the visit. */
 export function openBookmark(b) {
-  if (b.kind === "note") { setView({ selected: b.id, detail: true }); return true; }
+  if (b.kind === "note") { setView({ selected: b.id, detail: true }); import("./dialogs.js").then((m) => m.bookmarkDialog({ existing: b })); return true; }
   if ((b.kind === "image" || b.kind === "pdf") && b.file_name) {
     window.open(fileUrl(b.id), "_blank", "noopener,noreferrer");
     recordOpen(b.id);

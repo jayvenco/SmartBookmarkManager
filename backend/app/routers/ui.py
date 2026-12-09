@@ -627,6 +627,41 @@ class RuleIn(BaseModel):
     actions: list[RuleAction] = Field(min_length=1, max_length=10)
 
 
+SETTINGS_BOOL = ("auto_archive", "auto_preview", "ai_auto_tag")
+
+
+@router.get("/settings-export")
+def export_settings(user: User = Depends(ui_user)):
+    """Personal preferences only: no bookmarks, no keys, no tokens."""
+    cur = user.settings or {}
+    out: dict = {k: bool(cur[k]) for k in SETTINGS_BOOL if k in cur}
+    if cur.get("preview_source") in ("image", "screenshot"):
+        out["preview_source"] = cur["preview_source"]
+    out["smart_lists"] = cur.get("smart_lists", [])
+    out["rules"] = rules.get_rules(user)
+    return out
+
+
+@router.post("/settings-import")
+def import_settings(body: dict, user: User = Depends(ui_user), db: Session = Depends(get_db)):
+    new = dict(user.settings or {})
+    for key in SETTINGS_BOOL:
+        if key in body:
+            new[key] = bool(body[key])
+    if body.get("preview_source") in ("image", "screenshot"):
+        new["preview_source"] = body["preview_source"]
+    try:
+        if "smart_lists" in body:
+            new["smart_lists"] = [item.model_dump() for item in SmartListsIn(lists=body["smart_lists"]).lists]
+        if "rules" in body:
+            new["rules"] = [r.model_dump() for r in RulesIn(rules=body["rules"]).rules]
+    except ValueError:
+        raise HTTPException(400, "invalid_settings")
+    user.settings = new
+    db.commit()
+    return export_settings(user)
+
+
 class RulesIn(BaseModel):
     rules: list[RuleIn] = Field(max_length=rules.MAX_RULES)
 

@@ -80,6 +80,8 @@ Needs an embeddings provider in the admin AI settings (`embed_provider` `openai|
 
 `POST /ui/bookmarks/{id}/archive` saves or refreshes the copy (`{ok, archived_at}` or `{ok:false, error}` with `blocked_address`, `unreachable`, `not_html`, `no_content`, `http_<code>`, ...), `GET` returns `{url, title, site, saved_at, blocks: [{t: h1|h2|h3|h4|p|li|quote|pre|img, x, src?}]}`, `DELETE` removes it. `archived_at` is read-only in sync. `GET/POST /ui/bookmarks/{id}/highlights` (`{text, note?}`), `PATCH/DELETE /ui/highlights/{id}`. `GET/PUT /ui/prefs` `{auto_archive}`.
 
+`GET /ui/settings-export` returns personal preferences (`auto_archive`, `auto_preview`, `ai_auto_tag`, `preview_source`, `smart_lists`, `rules`); `POST /ui/settings-import` accepts the same object (400 `invalid_settings`). No secrets.
+
 ## Notes and files (cookie-only, web UI)
 
 Bookmarks have `kind`: `link` (default), `note`, `image` or `pdf`. Notes and files use a `sbm://note/<id>` or `sbm://file/<id>` URL. `PUT /ui/bookmarks/{id}/file?name=...` uploads the raw bytes for an already synced bookmark (415 `unsupported_file`, 413 `file_too_large` or `quota_exceeded`); `GET /ui/bookmarks/{id}/file` downloads it. `file_name`, `file_mime`, `file_size` are read-only in sync. `/api/v1/sync` (extension) returns links only.
