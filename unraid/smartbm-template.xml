@@ -10,6 +10,7 @@
   <Support>https://github.com/jayvenco/SmartBookmarkManager</Support>
   <Project>https://github.com/jayvenco/SmartBookmarkManager</Project>
   <Overview>Smart Bookmark Manager: self-hosted bookmark library with a web app and sync server for the Edge extension. Default login after first start: admin / admin (you must change it immediately).</Overview>
+  <Icon>https://raw.githubusercontent.com/jayvenco/SmartBookmarkManager/main/docs/logo.png</Icon>
   <Category>Tools: Productivity:</Category>
   <WebUI>http://[IP]:[PORT:7774]/</WebUI>
   <ExtraParams>--user 99:100</ExtraParams>

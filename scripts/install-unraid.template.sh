@@ -83,6 +83,7 @@ docker run -d \
   ${ENV_ARGS[@]+"${ENV_ARGS[@]}"} \
   --label "net.unraid.docker.managed=dockerman" \
   --label "net.unraid.docker.webui=http://[IP]:[PORT:${CONTAINER_PORT}]/" \
+  --label "net.unraid.docker.icon=https://raw.githubusercontent.com/jayvenco/SmartBookmarkManager/main/docs/logo.png" \
   "${IMAGE}" >/dev/null
 
 # 6. User template so "Edit" in the Docker tab shows the right values
@@ -101,6 +102,7 @@ if [ -d "${TEMPLATE_DIR}" ]; then
   <Support/>
   <Project/>
   <Overview>Smart Bookmark Manager: self-hosted sync server for the Edge extension. Default login after first start: admin / admin (you must change it immediately).</Overview>
+  <Icon>https://raw.githubusercontent.com/jayvenco/SmartBookmarkManager/main/docs/logo.png</Icon>
   <Category>Tools: Productivity:</Category>
   <WebUI>http://[IP]:[PORT:${CONTAINER_PORT}]/</WebUI>
   <ExtraParams>--restart=unless-stopped --user ${PUID}:${PGID}</ExtraParams>

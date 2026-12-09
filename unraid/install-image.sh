@@ -44,7 +44,7 @@ docker run -d --name "${NAME}" --restart unless-stopped --user 99:100 \
   -p "${PORT}:7774" -v "${APPDATA}/data:/app/data" ${ENVARG} \
   --label "net.unraid.docker.managed=dockerman" \
   --label "net.unraid.docker.webui=http://[IP]:[PORT:7774]/" \
-  --label "net.unraid.docker.icon=https://raw.githubusercontent.com/jayvenco/SmartBookmarkManager/main/backend/app/static/web/icon.svg" \
+  --label "net.unraid.docker.icon=https://raw.githubusercontent.com/jayvenco/SmartBookmarkManager/main/docs/logo.png" \
   "${IMAGE}" >/dev/null
 
 if [ -d "${TEMPLATE_DIR}" ]; then
@@ -56,6 +56,7 @@ if [ -d "${TEMPLATE_DIR}" ]; then
   <Network>bridge</Network>
   <Privileged>false</Privileged>
   <Overview>Smart Bookmark Manager. Default login admin / admin (change it immediately).</Overview>
+  <Icon>https://raw.githubusercontent.com/jayvenco/SmartBookmarkManager/main/docs/logo.png</Icon>
   <Category>Tools: Productivity:</Category>
   <WebUI>http://[IP]:[PORT:7774]/</WebUI>
   <ExtraParams>--user 99:100</ExtraParams>

@@ -57,7 +57,7 @@ log "Unpacking source to ${SRC}"
 rm -rf "${SRC}"
 mkdir -p "${SRC}"
 base64 -d <<'SBM_PAYLOAD' | tar -xz -C "${SRC}"
-H4sIAEv6D2sAA+y9TXfbSJYo2DO74XaWc945KFRPJegkYZKiKJmZzGrZojPVKVtuSc6sfLIaBklQQooEmAAoWenSb5jlLOd3zOqd
+H4sIAC8ZGWsAA+y9TXfbSJYo2DO74XaWc945KFRPJegkYZKiKJmZzGrZojPVKVtuSc6sfLIaBklQQooEmAAoWenSb5jlLOd3zOqd
 t5zF7GY7P2R2cz8iAhEAKMm2rOx2CVVpEUDgxte9N27cuB+v/Hc/BP4kSB5vx+OzIJmGs+Cf7vhqtVq9btfCvxu9Dfrb6vA9XZ12
 y2qvdzY2Whut9bWW1Wqvb2x0/8l6d9cNqbqWaeYn0JRf/TSIzuL5qnJQbDq9Bg53xVJ//5NcMNzzLJwHg/bGk+6TzuaTza67+aTT
 hZlqdWvrG9buztOt/Wc/7Pw0dN/5WZa443ju+ovFLHAXSXweRH40DgZb/7az9X3rZas93Ny4GG3Wuk+sA/ho95frPvof/sd/+l+e
@@ -1994,6 +1994,7 @@ docker run -d \
   ${ENV_ARGS[@]+"${ENV_ARGS[@]}"} \
   --label "net.unraid.docker.managed=dockerman" \
   --label "net.unraid.docker.webui=http://[IP]:[PORT:${CONTAINER_PORT}]/" \
+  --label "net.unraid.docker.icon=https://raw.githubusercontent.com/jayvenco/SmartBookmarkManager/main/docs/logo.png" \
   "${IMAGE}" >/dev/null
 
 # 6. User template so "Edit" in the Docker tab shows the right values
@@ -2012,6 +2013,7 @@ if [ -d "${TEMPLATE_DIR}" ]; then
   <Support/>
   <Project/>
   <Overview>Smart Bookmark Manager: self-hosted sync server for the Edge extension. Default login after first start: admin / admin (you must change it immediately).</Overview>
+  <Icon>https://raw.githubusercontent.com/jayvenco/SmartBookmarkManager/main/docs/logo.png</Icon>
   <Category>Tools: Productivity:</Category>
   <WebUI>http://[IP]:[PORT:${CONTAINER_PORT}]/</WebUI>
   <ExtraParams>--restart=unless-stopped --user ${PUID}:${PGID}</ExtraParams>
