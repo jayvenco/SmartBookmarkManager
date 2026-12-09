@@ -3,13 +3,15 @@ import { api } from "./api.js";
 import { pull } from "./state.js";
 import { toast } from "./utils.js";
 
-export const prefs = { autoArchive: false, autoPreview: true };
+export const prefs = { autoArchive: false, autoPreview: true, previewSource: "image", screenshots: false };
 
 export async function loadPrefs() {
   try {
     const p = await api("GET", "/prefs");
     prefs.autoArchive = !!p.auto_archive;
     prefs.autoPreview = p.auto_preview !== false;
+    prefs.previewSource = p.preview_source || "image";
+    prefs.screenshots = !!p.screenshots_available;
   } catch (_) { /* keep defaults */ }
 }
 
@@ -62,3 +64,34 @@ export async function fetchPreviews(onProgress = () => {}) {
   }
   await pull();
 }
+
+export async function setPreviewSource(source) {
+  prefs.previewSource = (await api("PUT", "/prefs", { preview_source: source })).preview_source;
+}
+
+const PREVIEW_ERRORS = {
+  screenshots_not_configured: "no screenshot service is set up (an admin can add one in Settings)",
+  service_unreachable: "the screenshot service is not reachable",
+  blocked_address: "that address is private; screenshots are only taken of public pages",
+  unsupported_url: "only web pages can be captured",
+  no_image_found: "the page has no preview image",
+  not_an_image: "the service did not return an image",
+  image_too_large: "the screenshot is too large",
+};
+const sayPreview = (code) => PREVIEW_ERRORS[code] || (String(code).startsWith("service_http_") ? `the screenshot service answered with error ${code.slice(13)}` : String(code).replace(/_/g, " "));
+
+/** Makes (or redoes) the preview of one bookmark from the page image or a screenshot. */
+export async function makePreview(id, source) {
+  await pull();
+  let error = null;
+  try {
+    const r = await api("POST", `/bookmarks/${id}/preview`, { source });
+    if (!r.ok) error = r.error;
+  } catch (e) { error = e.detail || "request_failed"; }
+  await pull();
+  if (error) toast(`Could not make the preview: ${sayPreview(error)}.`, "error");
+  else toast(source === "screenshot" ? "Screenshot saved as preview" : "Preview image saved");
+  return !error;
+}
+
+export const sayScreenshotError = sayPreview;

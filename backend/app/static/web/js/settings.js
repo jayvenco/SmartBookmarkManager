@@ -1,7 +1,7 @@
 import { ai, buildIndex, semError, semanticStatus, setAutoTag } from "./ai.js";
 import { openFeeds } from "./feeds.js";
 import { openRules } from "./rules.js";
-import { fetchPreviews, prefs, setAutoArchive, setAutoPreview } from "./archive.js";
+import { fetchPreviews, prefs, sayScreenshotError, setAutoArchive, setAutoPreview, setPreviewSource } from "./archive.js";
 import { clearOffline, offlineEnabled, setOffline, saveSnapshot } from "./offline.js";
 import { aiProviderForm } from "./ai-admin.js";
 import { api } from "./api.js";
@@ -34,11 +34,40 @@ function previewBox() {
     await refresh();
   });
   const retry = h("button", { class: "btn sm", type: "button", onclick: async () => { const r = await api("POST", "/previews/retry").catch(() => ({ reset: 0 })); toast(r.reset ? `${r.reset} links will be tried again` : "Nothing to retry"); await refresh(); } }, "Retry failed ones");
-  const box = h("input", { type: "checkbox", checked: prefs.autoPreview, onchange: async () => { try { await setAutoPreview(box.checked); } catch (_) { box.checked = !box.checked; } } });
+  const mode = h("select", {},
+    h("option", { value: "image" }, "Page image (og:image)"),
+    h("option", { value: "screenshot", disabled: !prefs.screenshots }, prefs.screenshots ? "Screenshot of the page" : "Screenshot (needs a screenshot service)"),
+    h("option", { value: "none" }, "Favicon only (nothing is downloaded)"));
+  mode.value = !prefs.autoPreview ? "none" : prefs.previewSource === "screenshot" && prefs.screenshots ? "screenshot" : "image";
+  mode.addEventListener("change", async () => {
+    try {
+      if (mode.value === "none") await setAutoPreview(false);
+      else { await setAutoPreview(true); await setPreviewSource(mode.value); }
+    } catch (_) { toast("Could not save", "error"); }
+  });
   refresh();
   return h("div", { class: "field" }, "Preview images",
-    h("label", {}, box, " Save the preview image of new links on the server (the server visits the page once)"),
-    h("div", {}, info, " ", go, " ", retry));
+    h("div", { class: "note" }, "What new links get as the picture on their card. The server visits the page once. A screenshot falls back to the page image when the service is down."),
+    mode,
+    h("div", {}, info, " ", go, " ", retry),
+    state.user.role === "admin" ? screenshotAdmin() : null);
+}
+
+function screenshotAdmin() {
+  const url = h("input", { placeholder: "http://192.168.2.200:3000   or   http://host:8080/shot?url={url}" });
+  const out = h("div", { class: "note" });
+  api("GET", "/screenshot-settings").then((s) => { url.value = s.url; }).catch(() => {});
+  const save = async () => { await api("PUT", "/screenshot-settings", { url: url.value.trim() }); };
+  return h("div", { class: "field" }, "Screenshot service (admin)",
+    h("div", { class: "note" }, "Screenshots need a browser, so they come from a separate service, for example a Browserless container (address like http://<unraid-ip>:3000) or any URL with {url} in it that returns an image."),
+    url,
+    h("div", {},
+      h("button", { class: "btn sm", type: "button", onclick: async () => { try { await save(); out.textContent = "Saved. Reopen Settings to use it."; } catch (e) { out.textContent = e.detail === "invalid_service_url" ? "Enter an http:// or https:// address." : "Could not save."; } } }, "Save"), " ",
+      h("button", { class: "btn sm", type: "button", onclick: async () => {
+        out.textContent = "Testing…";
+        try { await save(); const r = await api("POST", "/screenshot-test"); out.textContent = r.ok ? `Works (${Math.round(r.bytes / 1024)} KB image).` : `Failed: ${sayScreenshotError(r.error)}.`; } catch (e) { out.textContent = "Could not test."; }
+      } }, "Save & test")),
+    out);
 }
 
 function semanticBox() {

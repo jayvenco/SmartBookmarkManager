@@ -1,7 +1,7 @@
 // Right column: everything about the selected bookmark.
 import { ai, relatedTo, summarizeBookmark, tagBookmarks } from "./ai.js";
 import { api } from "./api.js";
-import { removeCopy, saveCopy } from "./archive.js";
+import { makePreview, prefs, removeCopy, saveCopy } from "./archive.js";
 import { favTile, openBookmark, tagChip } from "./bm.js";
 import { openReader } from "./reader.js";
 import { KIND_LABEL, fileUrl, fmtSize } from "./files.js";
@@ -77,6 +77,17 @@ export function renderDetail(root) {
     }).catch(() => {});
   }
 
+  const previewSection = (b.kind || "link") === "link" && /^https?:/i.test(b.url) ? (() => {
+    const run = (btn, source) => async () => { const label = btn.textContent; btn.disabled = true; btn.textContent = "Working…"; const ok = await makePreview(b.id, source); if (!ok) { btn.disabled = false; btn.textContent = label; } };
+    const shot = editable && prefs.screenshots ? h("button", { class: "btn sm", type: "button" }, "Take screenshot") : null;
+    const img = editable ? h("button", { class: "btn sm", type: "button" }, b.preview_at > 0 ? "Refresh page image" : "Get page image") : null;
+    if (shot) shot.onclick = run(shot, "screenshot");
+    if (img) img.onclick = run(img, "image");
+    return h("div", { class: "detail-section" }, h("h4", {}, "Preview"),
+      b.preview_at > 0 ? h("img", { class: "preview", src: `/ui/bookmarks/${b.id}/preview?v=${b.preview_at}`, alt: "", loading: "lazy", onerror: (e) => e.target.remove() }) : h("span", { class: "muted" }, "No preview image."),
+      h("div", { class: "detail-acts" }, shot, img));
+  })() : null;
+
   setChildren(root,
     h("div", { class: "detail-head" },
       favTile(b, true),
@@ -98,7 +109,7 @@ export function renderDetail(root) {
       } }, icon("trash"), "Delete") : null),
     h("div", { class: "detail-section" }, h("h4", {}, "Read status"), status),
     b.kind === "image" && b.file_name ? h("div", { class: "detail-section" }, h("img", { class: "preview", src: fileUrl(b.id), alt: b.title || "", loading: "lazy" })) : null,
-    b.image ? h("div", { class: "detail-section" }, h("img", { class: "preview", src: b.image, alt: "", loading: "lazy", referrerpolicy: "no-referrer", onerror: (e) => e.target.remove() })) : null,
+    previewSection,
     b.description ? h("div", { class: "detail-section" }, h("h4", {}, "Description"), h("div", {}, b.description)) : null,
     copyBtn,
     b.summary || sumBtn ? h("div", { class: "detail-section" }, h("h4", {}, "Summary"),

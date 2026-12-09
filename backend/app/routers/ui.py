@@ -19,7 +19,7 @@ from ..deps import COOKIE_NAME, ui_admin, ui_user, ui_user_allow_change
 from ..models import Board, BoardShare, Bookmark, Collection, Feed, Highlight, Meta, Token, Usage, User
 from ..schemas import ChangePasswordIn, LoginIn, SyncIn
 from ..security import SESSION_TTL, hash_password, hash_token, new_token, sign_session, verify_password
-from ..services import ai, archive, feeds, fetcher, files, previews, rules, semantic, shares
+from ..services import ai, archive, feeds, fetcher, files, previews, rules, screenshot, semantic, shares
 from ..services import sync as sync_service
 from ..services.search import index_bookmark, search_bookmarks, unindex_bookmark
 from ..services.sync import next_rev
@@ -500,8 +500,9 @@ def download_file(bid: str, user: User = Depends(ui_user), db: Session = Depends
 # --- reader copies, highlights and preferences ------------------------------
 
 @router.get("/prefs")
-def get_prefs(user: User = Depends(ui_user)):
-    return {"auto_archive": bool((user.settings or {}).get("auto_archive")), "auto_preview": previews.wants_preview(user)}
+def get_prefs(user: User = Depends(ui_user), db: Session = Depends(get_db)):
+    return {"auto_archive": bool((user.settings or {}).get("auto_archive")), "auto_preview": previews.wants_preview(user),
+            "preview_source": previews.wanted_source(user), "screenshots_available": bool(screenshot.get_url(db))}
 
 
 @router.put("/prefs")
@@ -509,8 +510,10 @@ def put_prefs(body: dict, user: User = Depends(ui_user), db: Session = Depends(g
     for key in ("auto_archive", "auto_preview"):
         if key in body:
             user.settings = {**(user.settings or {}), key: bool(body[key])}
+    if body.get("preview_source") in ("image", "screenshot"):
+        user.settings = {**(user.settings or {}), "preview_source": body["preview_source"]}
     db.commit()
-    return get_prefs(user)
+    return get_prefs(user, db)
 
 
 def _readable(bm: Bookmark | None, user: User, db: Session) -> bool:
@@ -891,6 +894,8 @@ def previews_backfill(user: User = Depends(ui_user), db: Session = Depends(get_d
                 done += 1
             else:
                 failed += 1
+        except screenshot.ScreenshotError:
+            failed += 1
         except Exception:  # noqa: BLE001
             db.rollback()
             failed += 1
@@ -907,3 +912,53 @@ def previews_retry(user: User = Depends(ui_user), db: Session = Depends(get_db))
         n += 1
     db.commit()
     return {"reset": n}
+
+
+class PreviewIn(BaseModel):
+    source: Literal["image", "screenshot"] = "image"
+
+
+@router.post("/bookmarks/{bid}/preview")
+def make_preview(bid: str, body: PreviewIn, user: User = Depends(ui_user), db: Session = Depends(get_db)):
+    """Make (or redo) the preview of one link you may edit, from the page image or a screenshot."""
+    bm = db.get(Bookmark, bid)
+    if not _editable(bm, user):
+        raise HTTPException(404, "not_found")
+    now = time.time()
+    recent = [t for t in _FETCHES.get(user.id, []) if now - t < 60]
+    if len(recent) >= 20:
+        raise HTTPException(429, "too_many_requests")
+    _FETCHES[user.id] = recent + [now]
+    try:
+        used = previews.cache_preview(db, bm, body.source, strict=True)
+    except screenshot.ScreenshotError as e:
+        return {"ok": False, "error": str(e)}
+    return {"ok": bool(used), "source": used, "error": "" if used else "no_image_found"}
+
+
+class ScreenshotSettingsIn(BaseModel):
+    url: str = Field(default="", max_length=500)
+
+
+@router.get("/screenshot-settings")
+def get_screenshot_settings(_: User = Depends(ui_admin), db: Session = Depends(get_db)):
+    return {"url": screenshot.get_url(db)}
+
+
+@router.put("/screenshot-settings")
+def put_screenshot_settings(body: ScreenshotSettingsIn, _: User = Depends(ui_admin), db: Session = Depends(get_db)):
+    if body.url.strip() and not screenshot.valid_service_url(body.url):
+        raise HTTPException(422, "invalid_service_url")
+    screenshot.set_url(db, body.url)
+    return {"url": screenshot.get_url(db)}
+
+
+@router.post("/screenshot-test")
+def test_screenshot(_: User = Depends(ui_admin), db: Session = Depends(get_db)):
+    """Takes a screenshot of a public page so the admin sees whether the service works."""
+    try:
+        data = screenshot.capture(screenshot.get_url(db), "https://example.com/")
+    except screenshot.ScreenshotError as e:
+        return {"ok": False, "error": str(e)}
+    sniffed = files.sniff(data[:16])
+    return {"ok": bool(sniffed and sniffed[0] == "image"), "error": "" if sniffed else "not_an_image", "bytes": len(data)}

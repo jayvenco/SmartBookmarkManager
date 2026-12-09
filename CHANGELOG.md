@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.12.0
+
+Screenshots as preview, or the favicon.
+
+- **Choose the preview per user** (Settings > Preview images): page image (og:image), **screenshot of the page**, or **favicon only** (nothing is downloaded; the card shows the favicon on a coloured tile). A screenshot falls back to the page image when the screenshot service is down.
+- Screenshots come from a separate **screenshot service** that the admin sets in Settings (or with `SBM_SCREENSHOT_URL`), so the server image stays small. Supported: a Browserless-style base URL (`POST <base>/screenshot`, for example `http://<unraid-ip>:3000`) or a template with `{url}` that returns an image. The server only passes public page addresses to the service (private/LAN addresses are refused).
+- Detail panel: **Take screenshot** and **Refresh page image** per bookmark; the preview there now comes from the server cache instead of hotlinking the site. A failed redo keeps the old preview.
+- `POST /ui/bookmarks/{id}/preview {source}`, `GET/PUT /ui/screenshot-settings` and `POST /ui/screenshot-test` (admin), `preview_source` and `screenshots_available` in `/ui/prefs`.
+
 ## 0.11.0
 
 Cards with preview images (inspired by the look of Linkwarden's link cards; no code copied).

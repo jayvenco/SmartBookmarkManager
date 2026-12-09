@@ -74,7 +74,7 @@ def test_auto_archive_is_opt_in(client, admin, monkeypatch):
     cookie_login(client)
     push(client, admin, bookmarks=[bm("bm-00000001", url="https://a.test")])
     assert pull(client, admin)["bm-00000001"]["archived_at"] == 0
-    assert client.put("/ui/prefs", headers=H, json={"auto_archive": True}).json() == {"auto_archive": True, "auto_preview": False}
+    assert client.put("/ui/prefs", headers=H, json={"auto_archive": True}).json()["auto_archive"] is True
     push(client, admin, bookmarks=[bm("bm-00000002", url="https://b.test")])
     assert pull(client, admin)["bm-00000002"]["archived_at"] > 0
 

@@ -32,6 +32,8 @@ Self-hosted bookmark manager: an Edge (Chromium, Manifest V3) extension plus a s
 
 **Feeds and rules:** follow RSS/Atom feeds (Settings > RSS feeds); new items become unread bookmarks. Rules (Settings > Rules) tag, sort or star new bookmarks automatically, for example "website is github.com: tag `code`". `SBM_FEED_INTERVAL_MIN` sets how often feeds are checked (default 30, 0 = off).
 
+**Screenshots:** the server has no browser built in. To get screenshots as card previews, run a screenshot service next to it, for example Browserless (`docker run -d --name browserless -p 3000:3000 ghcr.io/browserless/chromium`, or the Browserless app in Unraid's Community Applications), then enter `http://<unraid-ip>:3000` under *Settings > Preview images > Screenshot service* and press *Save & test*. Each user picks *Screenshot*, *Page image* or *Favicon only*.
+
 **Preview images:** cards show the page image (og:image), saved on your server in `data/previews`. Use *Settings > Preview images > Fetch preview images* for bookmarks you already had. `SBM_AUTO_PREVIEW=0` turns the automatic fetching off.
 
 **Reader copies and highlights:** *Save readable copy* in the detail panel keeps the text of a page on your server (`data/archives`), so you can still read it when the page is gone, and lets you highlight passages. Images stay linked. Turn on automatic copies for new links in Settings.

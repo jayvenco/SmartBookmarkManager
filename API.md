@@ -72,6 +72,8 @@ Needs an embeddings provider in the admin AI settings (`embed_provider` `openai|
 
 ## Preview images (cookie-only, web UI)
 
+`POST /ui/bookmarks/{id}/preview` `{source: image|screenshot}` redoes one preview (`{ok, source, error}`; screenshot errors such as `service_unreachable`, `blocked_address` are not hidden). `GET/PUT /ui/screenshot-settings` and `POST /ui/screenshot-test` configure the screenshot service (admin). `/ui/prefs` carries `preview_source` and `screenshots_available`.
+
 `GET /ui/bookmarks/{id}/preview` serves the cached preview image (404 if none). `GET /ui/previews/status` returns `{total, pending}`, `POST /ui/previews/backfill` fetches the next few missing previews (`{done, failed, pending}`), `POST /ui/previews/retry` resets failures. `GET/PUT /ui/prefs` also carries `auto_preview` (default on).
 
 ## Reader copies and highlights (cookie-only, web UI)
