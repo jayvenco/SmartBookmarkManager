@@ -91,6 +91,12 @@ def put_settings(body: UserSettings, user: User = Depends(api_user), db: Session
     return UserSettings(**user.settings).model_dump()
 
 
+@router.get("/bookmarks/{bid}/preview")
+def get_preview(bid: str, user: User = Depends(api_user), db: Session = Depends(get_db)):
+    """Cached preview image (the extension fetches it with its token)."""
+    return previews.response_for(db, user, bid)
+
+
 @router.get("/sync")
 def pull(since: int = Query(default=0, ge=0), user: User = Depends(api_user), db: Session = Depends(get_db)):
     return sync_service.pull(db, user, since, links_only=True)

@@ -1,5 +1,6 @@
 import { createChipInput } from "../lib/chips.js";
 import { getConfig } from "../lib/config.js";
+import { prunePreviews, previewUrl } from "../lib/previews.js";
 import {
   allTags, canEdit, deleteBookmark, deleteCollection, domainOf, flattenCollections, listBookmarks,
   listCollections, recordOpen, requestSync, saveBookmark, saveCollection, usageMap,
@@ -12,13 +13,14 @@ const el = (tag, props = {}, ...kids) => {
   return e;
 };
 
-const state = { q: "", view: "all", collection: null, tags: new Set(), sort: "recent" };
+const state = { layout: localStorage.getItem("sbm.layout") === "cards" ? "cards" : "tiles", q: "", view: "all", collection: null, tags: new Set(), sort: "recent" };
 let data = { bookmarks: [], collections: [], usage: new Map(), user: null };
 
 // ---------- data ----------
 async function load() {
   const [bookmarks, collections, usage, cfg] = await Promise.all([listBookmarks(), listCollections(), usageMap(), getConfig()]);
   data = { bookmarks, collections, usage, user: cfg.user || null };
+  prunePreviews(bookmarks);
   render();
 }
 
@@ -129,6 +131,7 @@ function preview(b, domain) {
   const tile = () => {
     box.replaceChildren(el("div", { className: "tile" }, b.favicon ? Object.assign(el("img", { alt: "", src: b.favicon }), { onerror: function () { this.replaceWith(domain.slice(0, 1).toUpperCase()); } }) : domain.replace(/^www\./, "").slice(0, 1).toUpperCase()));
   };
+  previewUrl(b).then((u) => { if (u && box.isConnected !== false) { const img = el("img", { alt: "", src: u }); img.addEventListener("error", tile); box.replaceChildren(img); } });
   if (b.image && /^https?:/i.test(b.image)) {
     const img = el("img", { alt: "", loading: "lazy", referrerPolicy: "no-referrer", src: b.image });
     img.addEventListener("error", tile);
@@ -138,6 +141,19 @@ function preview(b, domain) {
   return box;
 }
 
+/** Speed-dial tile: a square picture and the name below it. */
+function tileEl(b, colName) {
+  const domain = domainOf(b.url) || b.url;
+  const catName = b.collection_id ? colName.get(b.collection_id) : "";
+  const pic = preview(b, domain);
+  const edit = el("button", { className: "edit", type: "button", title: "Edit" }, "✎");
+  edit.addEventListener("click", (e) => { e.stopPropagation(); openEditDialog(b); });
+  const li = el("li", { className: `tile-item ${b.status}`, title: `${b.title || ""}\n${b.url}`.trim() }, pic, edit, el("div", { className: "label" }, b.title || domain));
+  li.style.setProperty("--cat", catName ? `hsl(${hueOf(catName)} 65% 55%)` : "var(--border)");
+  li.querySelector(".label").addEventListener("click", () => openBookmark(b));
+  return li;
+}
+
 function renderList() {
   const rows = visibleBookmarks();
   const colName = new Map(data.collections.map((c) => [c.id, c.name]));
@@ -145,6 +161,11 @@ function renderList() {
   $("empty").classList.toggle("hidden", rows.length > 0);
   $("empty").textContent = data.bookmarks.length ? "No bookmarks match these filters." : "No bookmarks yet. Press Alt+Shift+B on any page to add one.";
 
+  $("list").className = state.layout;
+  if (state.layout === "tiles") {
+    $("list").replaceChildren(...rows.slice(0, 500).map((b) => tileEl(b, colName)));
+    return;
+  }
   $("list").replaceChildren(
     ...rows.slice(0, 500).map((b) => {
       const usage = data.usage.get(b.id);
@@ -283,6 +304,15 @@ $("c-delete").addEventListener("click", async () => {
 });
 
 // ---------- header + misc ----------
+for (const btn of document.querySelectorAll("#layout button")) {
+  btn.classList.toggle("on", btn.dataset.layout === state.layout);
+  btn.addEventListener("click", () => {
+    state.layout = btn.dataset.layout;
+    localStorage.setItem("sbm.layout", state.layout);
+    for (const x of document.querySelectorAll("#layout button")) x.classList.toggle("on", x === btn);
+    renderList();
+  });
+}
 $("search").addEventListener("input", (e) => { state.q = e.target.value; renderList(); });
 $("sort").addEventListener("change", (e) => { state.sort = e.target.value; renderList(); });
 $("clear-tags").addEventListener("click", () => { state.tags.clear(); render(); });

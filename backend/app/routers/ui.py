@@ -923,15 +923,7 @@ def semantic_index(user: User = Depends(ui_user), db: Session = Depends(get_db))
 
 @router.get("/bookmarks/{bid}/preview")
 def get_preview(bid: str, user: User = Depends(ui_user), db: Session = Depends(get_db)):
-    bm = db.get(Bookmark, bid)
-    path = previews.path_for(bid)
-    if not bm or (bm.preview_at or 0) <= 0 or path is None or not path.is_file() or not shares.can_view(db, user, bm):
-        raise HTTPException(404, "not_found")
-    sniffed = files.sniff(path.read_bytes()[:16]) if path.stat().st_size else None
-    if not sniffed:
-        raise HTTPException(404, "not_found")
-    headers = {"X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=604800", "Content-Security-Policy": "default-src 'none'; sandbox"}
-    return FileResponse(path, media_type=sniffed[1], headers=headers)
+    return previews.response_for(db, user, bid)
 
 
 @router.get("/previews/status")

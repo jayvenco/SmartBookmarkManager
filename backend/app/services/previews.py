@@ -133,3 +133,22 @@ def pending(db: Session, user: User) -> list[Bookmark]:
 def counts(db: Session, user: User) -> dict:
     total = db.scalar(select(func.count()).select_from(Bookmark).where(Bookmark.owner_id == user.id, Bookmark.deleted.is_(False), Bookmark.kind == "link")) or 0
     return {"total": total, "pending": len(pending(db, user))}
+
+
+def response_for(db, user, bid: str):
+    """Cached preview image as a FileResponse for a bookmark the user may see (shared by the cookie and Bearer routes)."""
+    from fastapi import HTTPException
+    from fastapi.responses import FileResponse
+
+    from ..models import Bookmark
+    from . import files, shares
+
+    bm = db.get(Bookmark, bid)
+    path = path_for(bid)
+    if not bm or (bm.preview_at or 0) <= 0 or path is None or not path.is_file() or not shares.can_view(db, user, bm):
+        raise HTTPException(404, "not_found")
+    sniffed = files.sniff(path.read_bytes()[:16]) if path.stat().st_size else None
+    if not sniffed:
+        raise HTTPException(404, "not_found")
+    headers = {"X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=604800", "Content-Security-Policy": "default-src 'none'; sandbox"}
+    return FileResponse(path, media_type=sniffed[1], headers=headers)

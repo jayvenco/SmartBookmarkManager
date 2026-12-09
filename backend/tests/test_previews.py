@@ -55,3 +55,8 @@ def test_not_an_image_and_failures_are_marked_and_retried(client, admin, monkeyp
     assert client.post("/ui/previews/retry", headers=H).json() == {"reset": 1}
     assert client.post("/ui/previews/backfill", headers=H).json() == {"done": 1, "failed": 0, "pending": 0}
     assert client.get("/ui/bookmarks/bm-00000001/preview").status_code == 200
+
+
+def test_bearer_preview_requires_token_and_404s_without_image(client, admin):
+    assert client.get("/api/v1/bookmarks/nope/preview").status_code == 401
+    assert client.get("/api/v1/bookmarks/nope/preview", headers=admin).status_code == 404

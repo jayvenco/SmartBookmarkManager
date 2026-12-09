@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.17.0
+
+- Extension 0.4.0: the manager / new tab page is now a speed-dial grid of square tiles (picture on top, name below, outline colour per category). The toolbar switch goes back to the card view. Tiles show the server's preview image when there is one, otherwise the favicon or a letter.
+- New `GET /api/v1/bookmarks/{id}/preview` (Bearer): the extension fetches cached preview images from the server, keeps them in Cache Storage and drops them when they are gone.
+
 ## 0.16.0
 
 - Fix: "New bookmark" and "Note" did nothing when the app is opened over plain http on a LAN address. The browser only offers `crypto.randomUUID()` on HTTPS/localhost; the app now makes its own ids.
