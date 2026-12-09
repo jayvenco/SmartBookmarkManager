@@ -1,18 +1,30 @@
+import { getConfig } from "../lib/config.js";
 import { syncNow } from "../lib/sync.js";
 
 const MENU_PAGE = "sbm-page";
 const MENU_LINK = "sbm-link";
+
+// Auto-sync interval comes from the options page (0 = off, default 5 minutes).
+async function scheduleSync() {
+  const { syncMinutes = 5 } = await getConfig();
+  await chrome.alarms.clear("sync");
+  if (syncMinutes > 0) chrome.alarms.create("sync", { periodInMinutes: syncMinutes });
+}
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.syncMinutes) scheduleSync();
+});
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({ id: MENU_PAGE, title: "Bookmark this page", contexts: ["page"] });
     chrome.contextMenus.create({ id: MENU_LINK, title: "Bookmark this link", contexts: ["link"] });
   });
-  chrome.alarms.create("sync", { periodInMinutes: 5 });
+  scheduleSync();
 });
 
 chrome.runtime.onStartup.addListener(() => {
-  chrome.alarms.create("sync", { periodInMinutes: 5 });
+  scheduleSync();
   syncNow();
 });
 

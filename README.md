@@ -19,7 +19,7 @@ Self-hosted bookmark manager: an Edge (Chromium, Manifest V3) extension plus a s
 - New tab = your bookmark overview (extension manager page, works offline). Edge asks once to keep this; disable the extension at `edge://extensions` to get the normal new tab back.
 - Quick add from the browser: shortcut (`Alt+Shift+B`) or context menu. Set your own name, tags and category; Enter saves.
 - Manager page: search, categories (nested), tag filters, sorting, edit, bulk-free simple UI.
-- Offline-first: everything is cached in IndexedDB and synced in the background (on change and every 5 minutes).
+- Offline-first: everything is cached in IndexedDB and synced in the background (on change and every 5 minutes by default; configurable from off to 60 minutes in the extension options).
 - Multiple users. Admins can publish **global** bookmarks and categories that every user sees (read-only for others).
 - Usage tracking per user (`open count`, `last opened`) is recorded from day one; the dashboard follows in phase 2.
 - One-time import of the Edge bookmarks.

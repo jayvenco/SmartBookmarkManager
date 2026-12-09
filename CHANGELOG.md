@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.1
+
+- Extension 0.3.1: choose the auto-sync interval in the extension options (off, 5, 15, 30 or 60 minutes; default stays 5). The web app already refreshes itself every 30 seconds.
+
 ## 0.14.0
 
 - Fix: the Open icon and double-click on a note did nothing visible (they only selected it). They now open the note in the editor.

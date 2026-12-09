@@ -32,6 +32,15 @@
     <h2>Connected</h2>
     <p id="connected-info"></p>
     <p id="sync-info" class="muted"></p>
+    <label>Auto-sync every
+      <select id="sync-minutes">
+        <option value="0">Off (manual only)</option>
+        <option value="5">5 minutes</option>
+        <option value="15">15 minutes</option>
+        <option value="30">30 minutes</option>
+        <option value="60">60 minutes</option>
+      </select>
+    </label>
     <div class="actions">
       <button id="sync-now">Sync now</button>
       <button id="open-manager" class="ghost">Open manager</button>

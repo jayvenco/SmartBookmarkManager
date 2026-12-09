@@ -23,11 +23,14 @@ async function refresh() {
   $("import-card").classList.toggle("hidden", !connected);
   if (connected) {
     $("connected-info").textContent = `${cfg.user?.username} (${cfg.user?.role}) on ${cfg.serverUrl}`;
+    $("sync-minutes").value = String(cfg.syncMinutes ?? 5);
     $("sync-info").textContent = cfg.lastError ? `Last sync failed: ${cfg.lastError}` : cfg.lastSync ? `Last sync: ${new Date(cfg.lastSync).toLocaleString()}` : "Not synced yet.";
   } else if (cfg.serverUrl) {
     $("server").value = cfg.serverUrl;
   }
 }
+
+$("sync-minutes").addEventListener("change", () => setConfig({ syncMinutes: Number($("sync-minutes").value) }));
 
 $("login-form").addEventListener("submit", async (e) => {
   e.preventDefault();

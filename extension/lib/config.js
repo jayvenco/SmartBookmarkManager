@@ -1,6 +1,6 @@
 // Connection settings live in chrome.storage.local: { serverUrl, token, user, lastSync, lastError }
 export async function getConfig() {
-  return (await chrome.storage.local.get(["serverUrl", "token", "user", "lastSync", "lastError", "lastCollection"])) || {};
+  return (await chrome.storage.local.get(["serverUrl", "token", "user", "lastSync", "lastError", "lastCollection", "syncMinutes"])) || {};
 }
 
 export async function setConfig(patch) {
