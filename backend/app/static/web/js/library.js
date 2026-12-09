@@ -125,7 +125,9 @@ function previewEl(b) {
   const src = b.kind === "image" && b.file_name ? fileUrl(b.id) : b.preview_at > 0 ? `/ui/bookmarks/${b.id}/preview?v=${b.preview_at}` : "";
   const domain = link ? domainOf(b.url) : b.kind || "note";
   const box = h("div", { class: "card-preview", style: { "--h": hueOf(domain || b.title || "x") } });
-  const placeholder = () => box.replaceChildren(h("div", { class: "preview-fallback" }, link ? favTile(b, true) : favTile(b, true)), formats());
+  const placeholder = () => box.replaceChildren(...[h("div", { class: "preview-fallback" }, favTile(b, true)), formats(), descOverlay()].filter(Boolean));
+  // The description is hidden until the card is hovered: it then covers the preview.
+  const descOverlay = () => (link && b.description ? h("div", { class: "preview-desc" }, b.description) : null);
   const formats = () => (b.archived_at || b.kind === "pdf" || b.scope === "global" ? h("span", { class: "formats" },
     b.archived_at ? h("span", { title: "Readable copy saved" }, icon("book", 14)) : null,
     b.kind === "pdf" ? h("span", { title: "PDF" }, icon("file", 14)) : null,
@@ -134,7 +136,7 @@ function previewEl(b) {
     const img = h("img", { class: "cover", src, alt: "", loading: "lazy", onerror: placeholder });
     box.append(img);
     if (link) box.append(h("span", { class: "badge" }, favTile(b)));
-    box.append(formats());
+    box.append(...[formats(), descOverlay()].filter(Boolean));
   } else placeholder();
   return box;
 }
@@ -164,7 +166,7 @@ function cardEl(b) {
         h("div", { class: "card-title", title: b.title }, b.status === "unread" ? h("span", { class: "unread-dot", style: { display: "inline-block", marginRight: "6px", verticalAlign: "middle" } }) : null, b.title || b.url),
         h("div", { class: "card-domain ellipsis" }, cardSubtitle(b))),
       view.selectMode ? h("input", { class: "pickbox", type: "checkbox", checked: picked, tabindex: "-1" }) : h("span", { style: { display: "flex" } }, pin, star)),
-    b.kind === "note" ? (b.notes ? h("div", { class: "card-desc" }, b.notes.slice(0, 240)) : null) : b.description ? h("div", { class: "card-desc" }, b.description) : null,
+    b.kind === "note" ? (b.notes ? h("div", { class: "card-desc" }, b.notes.slice(0, 240)) : null) : null,
     tags.length ? h("div", { class: "card-tags" }, tags.map((t) => tagChip(t, (e) => { e.stopPropagation(); toggleTag(t); }, view.tags.has(t))), b.tags.length > 4 ? h("span", { class: "muted" }, `+${b.tags.length - 4}`) : null) : null,
     h("div", { class: "card-foot" },
       catName ? h("span", { class: "ellipsis", style: { maxWidth: "90px" }, title: catName }, icon("folder", 12), " ", catName) : null,

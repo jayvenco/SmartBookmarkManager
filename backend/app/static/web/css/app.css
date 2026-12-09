@@ -229,7 +229,7 @@ dialog.modal:has(.reader) { width: min(860px, 96vw); }
 .row3 { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 8px; }
 .related-link { display: block; padding: 3px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* ---------- card previews (grid) ---------- */
-.card-preview { position: relative; aspect-ratio: 4 / 3; margin: -12px -12px 0; border-radius: 12px 12px 0 0; overflow: hidden; background: linear-gradient(135deg, hsl(var(--h, 210) 45% 30%), hsl(calc(var(--h, 210) + 40) 50% 18%)); }
+.card-preview { position: relative; aspect-ratio: 25 / 23; margin: -12px -12px 0; border-radius: 5px 5px 0 0; overflow: hidden; background: linear-gradient(135deg, hsl(var(--h, 210) 45% 30%), hsl(calc(var(--h, 210) + 40) 50% 18%)); }
 .card-preview img.cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .card-preview .badge { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 5px; border-radius: 12px; background: color-mix(in srgb, var(--bg) 78%, transparent); backdrop-filter: blur(6px); display: flex; box-shadow: var(--shadow); }
 .card-preview .badge .fav { width: 32px; height: 32px; }
@@ -248,3 +248,7 @@ dialog.modal:has(.reader) { width: min(860px, 96vw); }
 .view-opt { display: grid; gap: 4px; font-size: 12px; }
 .view-opt input[type=range] { width: 100%; accent-color: var(--accent); }
 .view-ends { display: flex; justify-content: space-between; font-size: 11px; }
+.card { border-radius: 6px; }
+.card-preview .preview-desc { position: absolute; inset: 0; z-index: 1; padding: 10px 12px; font-size: 12.5px; line-height: 1.45; color: var(--text); background: color-mix(in srgb, var(--bg) 88%, transparent); display: -webkit-box; -webkit-line-clamp: 10; -webkit-box-orient: vertical; overflow: hidden; opacity: 0; transition: opacity .15s; pointer-events: none; }
+.card:hover .preview-desc { opacity: 1; }
+.list .preview-desc { display: none; }

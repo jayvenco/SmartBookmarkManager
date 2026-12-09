@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.1
+
+- Fix: the text "null" appeared in the top-left corner of preview blocks.
+- Preview blocks are almost square (25:23) and cards have less rounded corners (6 px).
+- The description is no longer shown on the card: it appears over the preview when you hover the card (list layout and notes are unchanged).
+
 ## 0.13.0
 
 Card layout options.
