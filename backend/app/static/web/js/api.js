@@ -1,8 +1,9 @@
 export class ApiError extends Error {
-  constructor(status, detail) {
+  constructor(status, detail, fields = "") {
     super(detail || `HTTP ${status}`);
     this.status = status;
     this.detail = detail;
+    this.fields = fields; // which input the server rejected (validation errors)
   }
 }
 
@@ -19,7 +20,10 @@ export async function api(method, path, body) {
     throw new ApiError(0, "offline");
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(res.status, typeof data.detail === "string" ? data.detail : "request_failed");
+  if (!res.ok) {
+    const fields = Array.isArray(data.detail) ? data.detail.map((d) => `${(d.loc || []).slice(1).join(".")}: ${d.msg}`).join("; ") : "";
+    throw new ApiError(res.status, typeof data.detail === "string" ? data.detail : "request_failed", fields);
+  }
   return data;
 }
 

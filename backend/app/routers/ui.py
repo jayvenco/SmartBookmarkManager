@@ -293,12 +293,12 @@ def put_server_settings(body: ServerSettingsIn, _: User = Depends(ui_admin), db:
 class AISettingsIn(BaseModel):
     provider: Literal["none", "claude", "openai", "local"] = "none"
     claude_model: str = Field(default="claude-haiku-5-5", max_length=100)
-    claude_key: str | None = Field(default=None, max_length=300)  # None keeps, "" removes
+    claude_key: str | None = Field(default=None, max_length=2000)  # None keeps, "" removes
     openai_model: str = Field(default="gpt-4o-mini", max_length=100)
-    openai_key: str | None = Field(default=None, max_length=300)
+    openai_key: str | None = Field(default=None, max_length=2000)
     local_url: str = Field(default="", max_length=500)
     local_model: str = Field(default="", max_length=200)
-    local_key: str | None = Field(default=None, max_length=300)
+    local_key: str | None = Field(default=None, max_length=2000)
     max_chars: int = Field(default=6000, ge=500, le=30000)
     language: str = Field(default="english", min_length=2, max_length=40)
     timeout: int = Field(default=30, ge=5, le=300)

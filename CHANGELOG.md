@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.18.2
+
+- Fix: saving the AI provider could fail with "Could not save (request_failed)". An empty or out-of-range number field (timeout, characters sent) is now corrected before saving, and API keys up to 2000 characters are accepted (some OpenAI keys are long).
+- When the server does reject a field, the message now names it (for example `timeout: Input should be greater than or equal to 5`).
+
 ## 0.18.1
 
 - Settings: "Tag new bookmarks automatically" is now always visible. It is greyed out, with a reason, until the AI provider is complete, and it unlocks the moment you save a working provider (no need to reopen Settings).

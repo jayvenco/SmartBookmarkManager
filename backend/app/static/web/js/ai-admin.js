@@ -34,6 +34,9 @@ function modelPicker(current, models) {
   return box;
 }
 
+/** Number input value kept inside the server limits (empty or out of range falls back instead of failing the save). */
+const clamp = (input, min, max, fallback) => { const n = Math.round(Number(input.value)); return Number.isFinite(n) && input.value.trim() !== "" ? Math.min(max, Math.max(min, n)) : fallback; };
+
 export async function aiProviderForm() {
   const s = await api("GET", "/ai-settings");
   const field = (label, input, hint) => h("label", { class: "field" }, label, input, hint ? h("span", { class: "note" }, hint) : null);
@@ -70,7 +73,7 @@ export async function aiProviderForm() {
   const body = (extra = {}) => {
     const b = {
       provider: provider.value, claude_model: claudeModel.value, openai_model: openaiModel.value, local_url: localUrl.value, local_model: localModel.value,
-      max_chars: Number(maxChars.value), language: language.value, timeout: Number(timeout.value), summaries: summaries.checked, embed_provider: embedProvider.value, embed_model: embedModel.value.trim(), ...extra,
+      max_chars: clamp(maxChars, 500, 30000, 6000), language: language.value.trim() || "english", timeout: clamp(timeout, 5, 300, 30), summaries: summaries.checked, embed_provider: embedProvider.value, embed_model: embedModel.value.trim(), ...extra,
     };
     if (claudeKey.value.trim()) b.claude_key = claudeKey.value.trim();
     if (openaiKey.value.trim()) b.openai_key = openaiKey.value.trim();
@@ -89,7 +92,7 @@ export async function aiProviderForm() {
     const need = r.provider === "local" ? "a server URL and model" : `a ${r.provider === "claude" ? "Claude" : "OpenAI"} API key`;
     return `Saved (${r.provider}), but AI stays off until you enter ${need}.`;
   };
-  const fail = (e) => { out.textContent = e.detail === "invalid_local_url" ? "The server URL must start with http:// or https://." : `Could not save (${e.detail || e.message || "error"}).`; };
+  const fail = (e) => { out.textContent = e.detail === "invalid_local_url" ? "The server URL must start with http:// or https://." : `Could not save (${e.fields || e.detail || e.message || "error"}).`; };
 
   return h("div", { class: "field" }, "AI provider",
     h("div", { class: "note" }, "Used to suggest tags. Page text is sent to the provider you pick; with a local server it stays on your network."),
