@@ -117,6 +117,20 @@ function semanticBox() {
   return h("div", { class: "field" }, "Semantic search", h("div", { class: "note" }, "Bookmark text (title, notes, summary, saved page text) is sent to the embedding provider you set up. New bookmarks are indexed automatically when you turned on automatic AI below."), h("div", {}, info, " ", go));
 }
 
+/** "Tag new bookmarks automatically": always shown, greyed out until a provider is complete, updates as the admin form saves. */
+function autoTagRow(isAdmin) {
+  const box = h("input", { type: "checkbox", checked: ai.autoTag, onchange: async () => { try { await setAutoTag(box.checked); } catch (_) { box.checked = !box.checked; } } });
+  const hint = h("div", { class: "note" });
+  const sync = () => {
+    box.disabled = !ai.enabled;
+    hint.textContent = ai.enabled ? "" : isAdmin ? "Off until a provider is complete: pick one below, enter its API key (or the local server URL and model) and press Save." : "Off until an admin sets up an AI provider.";
+  };
+  sync();
+  const listen = () => { if (!box.isConnected) return window.removeEventListener("sbm-ai", listen); box.checked = ai.autoTag; sync(); };
+  window.addEventListener("sbm-ai", listen);
+  return h("label", { class: "field" }, "AI", h("span", {}, box, " Tag new bookmarks automatically (page text is sent to the AI provider)"), hint);
+}
+
 export async function openSettings({ onLogout }) {
   const adminForm = state.user.role === "admin" ? await aiProviderForm().catch(() => null) : null;
   return openModal((close) => {
@@ -146,13 +160,7 @@ export async function openSettings({ onLogout }) {
         })()),
       previewBox(),
       ai.semantic ? semanticBox() : null,
-      ai.enabled
-        ? h("label", { class: "field" }, "AI",
-            (() => {
-              const box = h("input", { type: "checkbox", checked: ai.autoTag, onchange: async () => { try { await setAutoTag(box.checked); } catch (_) { box.checked = !box.checked; } } });
-              return h("span", {}, box, " Tag new bookmarks automatically (page text is sent to the AI provider)");
-            })())
-        : h("div", { class: "note" }, state.user.role === "admin" ? "AI tagging is off. Pick a provider below." : "AI tagging is off. Ask an admin to set up a provider in Settings."),
+      autoTagRow(state.user.role === "admin"),
       adminForm,
       h("div", { class: "modal-actions" },
         h("button", { class: "btn", type: "button", onclick: () => { close(); openFeeds(); } }, "RSS feeds…"),

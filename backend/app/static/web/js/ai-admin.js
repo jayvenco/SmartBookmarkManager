@@ -81,7 +81,13 @@ export async function aiProviderForm() {
     const r = await api("PUT", "/ai-settings", body());
     claudeKey.value = openaiKey.value = localKey.value = "";
     await loadAi();
-    return r;
+    return await api("GET", "/ai-settings"); // what the server really stored
+  };
+  const describe = (r) => {
+    if (r.enabled) return `Saved. AI is on (${r.provider}, ${r[r.provider + "_model"]}). You can now turn on automatic tagging above.`;
+    if (r.provider === "none") return "Saved. The provider is Off, so AI stays off.";
+    const need = r.provider === "local" ? "a server URL and model" : `a ${r.provider === "claude" ? "Claude" : "OpenAI"} API key`;
+    return `Saved (${r.provider}), but AI stays off until you enter ${need}.`;
   };
   const fail = (e) => { out.textContent = e.detail === "invalid_local_url" ? "The server URL must start with http:// or https://." : `Could not save (${e.detail || e.message || "error"}).`; };
 
@@ -96,7 +102,7 @@ export async function aiProviderForm() {
     h("div", { class: "modal-actions" },
       h("button", { class: "btn primary", type: "button", onclick: async () => {
         out.textContent = "Saving...";
-        try { const r = await save(); out.textContent = r.enabled ? "Saved. AI is on." : "Saved. AI is off (provider is Off or incomplete)."; } catch (e) { fail(e); }
+        try { out.textContent = describe(await save()); } catch (e) { fail(e); }
       } }, "Save"),
       h("button", { class: "btn", type: "button", onclick: async () => {
         out.textContent = "Saving and testing...";

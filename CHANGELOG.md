@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.18.1
+
+- Settings: "Tag new bookmarks automatically" is now always visible. It is greyed out, with a reason, until the AI provider is complete, and it unlocks the moment you save a working provider (no need to reopen Settings).
+- The AI provider form now reports what the server really stored after Save (provider and model) and says what is still missing, such as the API key, instead of a vague "AI is off".
+
 ## 0.18.0
 
 - Import: besides browser HTML, JSON and CSV the importer now reads OPML, Markdown and plain text with links, and recognises the format from the content. You can also paste text.

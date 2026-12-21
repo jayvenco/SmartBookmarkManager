@@ -12,6 +12,7 @@ export async function loadAi() {
   } catch (_) {
     ai.enabled = false;
   }
+  window.dispatchEvent(new Event("sbm-ai"));
 }
 
 export async function setAutoTag(enabled) {
