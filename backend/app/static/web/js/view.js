@@ -20,6 +20,7 @@ export const view = {
   cardSize: store("cardSize", 3), // 1 (small) .. 5 (large)
   gap: store("gap", 3), // 1 (tight) .. 5 (airy)
   catColors: store("catColors", false), // coloured card outline per category
+  hideUntagged: store("hideUntagged", false), // hide bookmarks that have neither a category nor a tag
   sidebar: store("sidebar", true),
   detail: store("detail", true),
   selected: null, // bookmark id shown in the detail panel
@@ -33,7 +34,7 @@ export function setView(patch) {
   const filterChanged = ["mode", "category", "board", "smart", "q", "status", "sort"].some((k) => k in patch && patch[k] !== view[k]);
   Object.assign(view, patch);
   if (filterChanged) view.limit = 120;
-  for (const k of ["sort", "layout", "sidebar", "detail", "cardSize", "gap", "catColors"]) if (k in patch) saveStore(k, view[k]);
+  for (const k of ["sort", "layout", "sidebar", "detail", "cardSize", "gap", "catColors", "hideUntagged"]) if (k in patch) saveStore(k, view[k]);
   refreshContentHits();
   emit("view");
 }
@@ -56,6 +57,18 @@ export const CARD_MIN = [0, 150, 200, 255, 320, 400]; // px, indexed by view.car
 export const GAPS = [0, 4, 8, 12, 18, 28]; // px, indexed by view.gap
 
 const DAY = 86400000;
+
+/** No category and no tag: the bookmark is still unsorted. */
+const isUnsorted = (b) => !b.collection_id && !(b.tags || []).length;
+const hidden = (b) => view.hideUntagged && isUnsorted(b);
+
+/** How many bookmarks the "hide without category and tag" option currently hides. */
+export function hiddenCount() {
+  if (!view.hideUntagged) return 0;
+  let n = 0;
+  for (const b of state.bookmarks.values()) if (isUnsorted(b)) n++;
+  return n;
+}
 
 const ctx = { smart: null };
 
@@ -117,6 +130,7 @@ export function visibleBookmarks() {
   ctx.smart = sl ? { parsed: parseQuery(sl.query) } : null;
   if (ctx.smart) ctx.smart.hits = contentHits(ctx.smart.parsed);
   for (const b of state.bookmarks.values()) {
+    if (hidden(b)) continue;
     if (view.status) {
       if (b.status !== view.status || !inViewIgnoringStatus(b)) continue;
     } else if (!inView(b)) continue;
@@ -148,6 +162,7 @@ export function counts() {
   const c = { bySmart: new Map(), all: 0, starred: 0, recent: 0, unread: 0, archived: 0, global: 0, byCategory: new Map(), byBoard: new Map(), tags: new Map() };
   const now = Date.now();
   for (const b of state.bookmarks.values()) {
+    if (hidden(b)) continue;
     const archived = b.status === "archived";
     if (archived) c.archived++;
     else {

@@ -8,7 +8,7 @@ import { openImporter } from "./importer.js";
 import { dnd } from "./sidebar.js";
 import { canEdit, removeBookmarks, removeFromBoard, saveBookmark, state, usageOf } from "./state.js";
 import { domainOf, fmtDate, h, hueOf, icon, looksLikeUrl, toast } from "./utils.js";
-import { CARD_MIN, GAPS, SORT_LABELS, resetFilters, setView, toggleTag, view, visibleBookmarks } from "./view.js";
+import { CARD_MIN, GAPS, SORT_LABELS, hiddenCount, resetFilters, setView, toggleTag, view, visibleBookmarks } from "./view.js";
 
 let els = {};
 let shownIds = [];
@@ -28,10 +28,12 @@ export function initLibrary(root) {
     const input = h("input", { type: "range", min: "1", max: "5", step: "1", value: String(view[key]), "aria-label": label, oninput: (e) => setView({ [key]: Number(e.target.value) }) });
     return h("label", { class: "view-opt" }, h("span", {}, label), input, h("span", { class: "view-ends muted" }, h("span", {}, left), h("span", {}, right)));
   };
+  const hideBox = h("input", { type: "checkbox", checked: view.hideUntagged, onchange: (e) => setView({ hideUntagged: e.target.checked }) });
   const panel = h("div", { class: "view-panel hidden" },
     slider("Card size", "cardSize", "Small", "Large"),
     slider("Spacing", "gap", "Tight", "Airy"),
     h("label", { class: "check" }, h("input", { type: "checkbox", checked: view.catColors, onchange: (e) => setView({ catColors: e.target.checked }) }), "Colour outline per category"),
+    h("label", { class: "check" }, hideBox, "Hide bookmarks without a category and tag"),
     h("button", { class: "btn sm", type: "button", onclick: () => { setView({ cardSize: 3, gap: 3 }); panel.querySelectorAll("input").forEach((i) => (i.value = "3")); } }, "Reset"));
   const viewBtn = h("button", { class: "icon-btn", type: "button", title: "View options: card size and spacing", onclick: (e) => { e.stopPropagation(); panel.classList.toggle("hidden"); } }, icon("settings"));
   const viewMenu = h("div", { class: "view-menu" }, viewBtn, panel);
@@ -65,7 +67,7 @@ export function initLibrary(root) {
     const url = droppedUrl(e.dataTransfer);
     if (url) bookmarkDialog({ url }); else toast("That does not look like a web address.", "error");
   });
-  els = { filter, status, sort, gridBtn, listBtn, selectBtn, results };
+  els = { filter, status, sort, gridBtn, listBtn, selectBtn, results, hideBox };
   renderLibrary();
 }
 
@@ -81,6 +83,7 @@ export function renderLibrary() {
   if (document.activeElement !== els.filter) els.filter.value = view.q;
   els.status.value = view.status;
   els.sort.value = view.sort;
+  els.hideBox.checked = view.hideUntagged;
   els.gridBtn.classList.toggle("active", view.layout === "grid");
   els.listBtn.classList.toggle("active", view.layout === "list");
   els.selectBtn.classList.toggle("active", view.selectMode);
@@ -95,7 +98,8 @@ export function renderLibrary() {
     h("span", {}, `${rows.length} bookmark${rows.length === 1 ? "" : "s"}`),
     [...view.tags].map((t) => h("span", {}, tagChip(t, () => toggleTag(t), true))),
     view.q.trim() ? h("button", { class: "btn sm", type: "button", onclick: () => smartDialog({ query: view.q.trim() }) }, icon("plus", 12), "Save as smart list") : null,
-    view.tags.size || view.status || view.q ? h("button", { class: "btn sm", type: "button", onclick: resetFilters }, icon("x", 12), "Clear filters") : null);
+    view.tags.size || view.status || view.q ? h("button", { class: "btn sm", type: "button", onclick: resetFilters }, icon("x", 12), "Clear filters") : null,
+    view.hideUntagged ? h("button", { class: "btn sm", type: "button", title: "Bookmarks with no category and no tag are hidden. Click to show them again.", onclick: () => setView({ hideUntagged: false }) }, icon("x", 12), `${hiddenCount()} hidden (no category, no tag)`) : null);
 
   const out = [summary];
   if (view.selectMode) out.push(bulkBar(rows));

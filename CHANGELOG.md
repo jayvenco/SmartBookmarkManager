@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.19.0
+
+- View options (the gear next to the list/card toggle): **Hide bookmarks without a category and tag**. Bookmarks that are still unsorted disappear from every list and from the sidebar counts. A button above the list shows how many are hidden and brings them back with one click. The choice is remembered and included in the settings export.
+
 ## 0.18.2
 
 - Fix: saving the AI provider could fail with "Could not save (request_failed)". An empty or out-of-range number field (timeout, characters sent) is now corrected before saving, and API keys up to 2000 characters are accepted (some OpenAI keys are long).
