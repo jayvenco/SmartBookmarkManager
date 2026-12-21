@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.2
+
+- AI settings: the Claude and OpenAI model fields are now dropdowns with recent models (Claude Haiku/Sonnet/Opus 5.5 and Fable 5.2; GPT-5, GPT-5 mini/nano, GPT-4.1, GPT-4.1 mini, GPT-4o, GPT-4o mini). "Other…" still accepts any model id.
+
 ## 0.17.1
 
 - Create categories on the fly: the Category field in the new/edit bookmark, upload and move dialogs ends with "+ New category…". Type a name and it is created when you save. The extension's edit dialog (0.4.1) has the same option; the quick-add popup already had it.

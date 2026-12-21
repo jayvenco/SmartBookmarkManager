@@ -4,15 +4,45 @@ import { h } from "./utils.js";
 
 // Admin form for the AI provider (Claude, OpenAI/GPT or a local OpenAI-compatible server such as Ollama).
 // Keys are write-only: the server only says whether one is stored.
+const CLAUDE_MODELS = [
+  ["claude-haiku-5-5", "Claude Haiku 5.5 (fast, cheapest)"],
+  ["claude-sonnet-5-5", "Claude Sonnet 5.5"],
+  ["claude-opus-5-5", "Claude Opus 5.5"],
+  ["claude-fable-5-2", "Claude Fable 5.2"],
+];
+const OPENAI_MODELS = [
+  ["gpt-5-mini", "GPT-5 mini"],
+  ["gpt-5-nano", "GPT-5 nano (cheapest)"],
+  ["gpt-5", "GPT-5"],
+  ["gpt-4.1-mini", "GPT-4.1 mini"],
+  ["gpt-4.1", "GPT-4.1"],
+  ["gpt-4o-mini", "GPT-4o mini"],
+  ["gpt-4o", "GPT-4o"],
+];
+const OTHER = "__other__";
+
+/** Dropdown of known models plus "Other…" for any model id. Reads like an input: `.value`. */
+function modelPicker(current, models) {
+  const select = h("select", {}, models.map(([id, label]) => h("option", { value: id }, label)), h("option", { value: OTHER }, "Other…"));
+  const custom = h("input", { class: "hidden", placeholder: "model id" });
+  const known = models.some(([id]) => id === current);
+  select.value = known ? current : current ? OTHER : models[0][0];
+  if (select.value === OTHER) { custom.value = current || ""; custom.classList.remove("hidden"); }
+  select.addEventListener("change", () => { custom.classList.toggle("hidden", select.value !== OTHER); if (select.value === OTHER) custom.focus(); });
+  const box = h("div", { class: "cat-picker" }, select, custom);
+  Object.defineProperty(box, "value", { get: () => (select.value === OTHER ? custom.value.trim() : select.value) });
+  return box;
+}
+
 export async function aiProviderForm() {
   const s = await api("GET", "/ai-settings");
   const field = (label, input, hint) => h("label", { class: "field" }, label, input, hint ? h("span", { class: "note" }, hint) : null);
   const secret = (isSet, placeholder) => h("input", { type: "password", autocomplete: "off", placeholder: isSet ? "Key is stored (leave empty to keep it)" : placeholder });
   const provider = h("select", {}, [["none", "Off"], ["claude", "Claude (Anthropic)"], ["openai", "OpenAI (GPT)"], ["local", "Local server (Ollama, LM Studio, ...)"]].map(([v, t]) => h("option", { value: v }, t)));
   provider.value = s.provider;
-  const claudeModel = h("input", { value: s.claude_model, placeholder: "claude-haiku-5-5" });
+  const claudeModel = modelPicker(s.claude_model, CLAUDE_MODELS);
   const claudeKey = secret(s.claude_key_set, "sk-ant-...");
-  const openaiModel = h("input", { value: s.openai_model, placeholder: "gpt-4o-mini" });
+  const openaiModel = modelPicker(s.openai_model, OPENAI_MODELS);
   const openaiKey = secret(s.openai_key_set, "sk-...");
   const localUrl = h("input", { value: s.local_url, placeholder: "http://192.168.1.10:11434/v1" });
   const localModel = h("input", { value: s.local_model, placeholder: "llama3.1" });
