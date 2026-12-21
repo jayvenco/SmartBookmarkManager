@@ -1,5 +1,7 @@
-// Import (browser HTML, JSON, CSV) and JSON export. Parsing happens in the browser; the
-// result is written through the normal sync path.
+// Import (browser HTML, JSON, CSV, OPML, Markdown/text, or any text read by the AI) and export (JSON, HTML, CSV,
+// Markdown). Parsing happens in the browser; the result is written through the normal sync path.
+import { ai } from "./ai.js";
+import { api } from "./api.js";
 import { openModal } from "./dialogs.js";
 import { saveBookmark, saveCategory, state } from "./state.js";
 import { h, icon, normalizeTags, normalizeUrl, toast } from "./utils.js";
@@ -111,11 +113,57 @@ export function parseCsv(text) {
   }));
 }
 
+/** OPML (feed readers, outliners): nested <outline> items, with url/htmlUrl/xmlUrl as the address. */
+export function parseOpml(text) {
+  const doc = new DOMParser().parseFromString(text, "text/xml");
+  const out = [];
+  const walk = (node, path) => {
+    for (const o of node.children) {
+      if (o.tagName.toLowerCase() !== "outline") continue;
+      const label = o.getAttribute("title") || o.getAttribute("text") || "";
+      const url = o.getAttribute("url") || o.getAttribute("htmlUrl") || o.getAttribute("xmlUrl") || "";
+      if (/^https?:\/\//i.test(url)) out.push({ url, title: label, tags: (o.getAttribute("category") || "").split(","), folder: path, description: o.getAttribute("description") || "", notes: "", created_at: 0 });
+      if (o.children.length) walk(o, label ? [...path, label] : path);
+    }
+  };
+  const body = doc.querySelector("body");
+  if (body) walk(body, []);
+  return out;
+}
+
+/** Plain text and Markdown: [title](url) links and bare addresses; Markdown headings become folders. */
+export function parseText(text) {
+  const out = [];
+  let folder = [];
+  for (const line of text.split(/\r?\n/)) {
+    const heading = line.match(/^#{1,6}\s+(.+?)\s*#*$/);
+    if (heading) { folder = [heading[1].trim()]; continue; }
+    const seen = new Set();
+    for (const m of line.matchAll(/\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)/g)) {
+      seen.add(m[2]);
+      out.push({ url: m[2], title: m[1], tags: [], folder, description: "", notes: "", created_at: 0 });
+    }
+    for (const m of line.matchAll(/https?:\/\/[^\s<>"')\]]+/g)) {
+      const url = m[0].replace(/[.,;:!?]+$/, "");
+      if (seen.has(url)) continue;
+      const title = line.replace(m[0], "").replace(/^[\s\-*+>\d.)]+/, "").replace(/[\s:|\-–—]+$/, "").trim();
+      out.push({ url, title: title.length < 200 ? title : "", tags: [], folder, description: "", notes: "", created_at: 0 });
+    }
+  }
+  return out;
+}
+
+/** Picks a parser from the content first, the file name second. */
 export function parseAny(name, text) {
   const lower = name.toLowerCase();
+  const head = text.trimStart().slice(0, 400).toLowerCase();
+  if (head.startsWith("{") || head.startsWith("[")) return parseJson(text);
+  if (head.includes("<opml")) return parseOpml(text);
+  if (head.startsWith("<") || /\.html?$/.test(lower)) return parseNetscapeHtml(text);
   if (lower.endsWith(".json")) return parseJson(text);
-  if (lower.endsWith(".csv")) return parseCsv(text);
-  return parseNetscapeHtml(text);
+  const first = text.split(/\r?\n/, 1)[0].toLowerCase();
+  if (lower.endsWith(".csv") || lower.endsWith(".tsv") || (/[,;]/.test(first) && /\b(url|link|href|address)\b/.test(first))) return parseCsv(text);
+  return parseText(text);
 }
 
 // ---------- run ----------
@@ -153,19 +201,79 @@ export function runImport(entries) {
   return { added, skipped, invalid };
 }
 
-export function exportJson() {
-  const bookmarks = [...state.bookmarks.values()]
-    .filter((b) => b.owner_id === state.user.id)
-    .map((b) => ({
-      url: b.url, title: b.title, description: b.description, notes: b.notes, tags: b.tags, starred: b.starred, status: b.status,
-      folder: folderPath(b.collection_id), created_at: b.created_at,
-    }));
-  const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), bookmarks }, null, 2)], { type: "application/json" });
-  const a = h("a", { href: URL.createObjectURL(blob), download: `bookmarks-${new Date().toISOString().slice(0, 10)}.json` });
+const mine = () => [...state.bookmarks.values()].filter((b) => b.owner_id === state.user.id && (b.kind || "link") === "link");
+const stamp = () => new Date().toISOString().slice(0, 10);
+
+function download(name, mime, content) {
+  const blob = new Blob([content], { type: mime });
+  const a = h("a", { href: URL.createObjectURL(blob), download: name });
   document.body.append(a);
   a.click();
   a.remove();
+}
+
+export function exportJson() {
+  const bookmarks = mine().map((b) => ({
+    url: b.url, title: b.title, description: b.description, notes: b.notes, tags: b.tags, starred: b.starred, status: b.status,
+    folder: folderPath(b.collection_id), created_at: b.created_at,
+  }));
+  download(`bookmarks-${stamp()}.json`, "application/json", JSON.stringify({ exported_at: new Date().toISOString(), bookmarks }, null, 2));
   toast(`Exported ${bookmarks.length} bookmarks`);
+}
+
+const esc = (t) => String(t ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** Netscape bookmark file: opens in Chrome, Edge, Firefox, Safari and most managers. */
+export function exportHtml() {
+  const list = mine();
+  const tree = { items: [], kids: new Map() };
+  for (const b of list) {
+    let node = tree;
+    for (const name of folderPath(b.collection_id)) {
+      if (!node.kids.has(name)) node.kids.set(name, { items: [], kids: new Map() });
+      node = node.kids.get(name);
+    }
+    node.items.push(b);
+  }
+  const lines = ["<!DOCTYPE NETSCAPE-Bookmark-file-1>", '<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">', "<TITLE>Bookmarks</TITLE>", "<H1>Bookmarks</H1>"];
+  const emit = (node, pad) => {
+    lines.push(`${pad}<DL><p>`);
+    for (const [name, kid] of node.kids) { lines.push(`${pad}  <DT><H3>${esc(name)}</H3>`); emit(kid, pad + "  "); }
+    for (const b of node.items) {
+      lines.push(`${pad}  <DT><A HREF="${esc(b.url)}" ADD_DATE="${Math.round((b.created_at || 0) / 1000)}"${b.tags?.length ? ` TAGS="${esc(b.tags.join(","))}"` : ""}>${esc(b.title || b.url)}</A>`);
+      if (b.description) lines.push(`${pad}  <DD>${esc(b.description)}`);
+    }
+    lines.push(`${pad}</DL><p>`);
+  };
+  emit(tree, "");
+  download(`bookmarks-${stamp()}.html`, "text/html", lines.join("\n"));
+  toast(`Exported ${list.length} bookmarks`);
+}
+
+export function exportCsv() {
+  const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const rows = [["url", "title", "description", "notes", "tags", "folder", "starred", "status", "created_at"].join(",")]
+    .concat(mine().map((b) => [b.url, b.title, b.description, b.notes, (b.tags || []).join(","), folderPath(b.collection_id).join("/"), b.starred ? "1" : "0", b.status, b.created_at ? new Date(b.created_at).toISOString() : ""].map(q).join(",")));
+  download(`bookmarks-${stamp()}.csv`, "text/csv", "\ufeff" + rows.join("\r\n"));
+  toast(`Exported ${rows.length - 1} bookmarks`);
+}
+
+export function exportMarkdown() {
+  const list = mine();
+  const groups = new Map();
+  for (const b of list) {
+    const key = folderPath(b.collection_id).join(" / ") || "Unsorted";
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(b);
+  }
+  const out = ["# Bookmarks", ""];
+  for (const [name, items] of [...groups].sort((a, b) => a[0].localeCompare(b[0]))) {
+    out.push(`## ${name}`, "");
+    for (const b of items) out.push(`- [${(b.title || b.url).replace(/[\[\]]/g, "")}](${b.url})` + (b.tags?.length ? " " + b.tags.map((t) => `#${t.replace(/\s+/g, "-")}`).join(" ") : ""));
+    out.push("");
+  }
+  download(`bookmarks-${stamp()}.md`, "text/markdown", out.join("\n"));
+  toast(`Exported ${list.length} bookmarks`);
 }
 
 function folderPath(id) {
@@ -174,39 +282,101 @@ function folderPath(id) {
   return path;
 }
 
+// ---------- AI reading ----------
+const AI_ERRORS = {
+  ai_not_configured: "Set up an AI provider in Settings first.",
+  too_many_requests: "Slow down a moment and try again.",
+  provider_bad_response: "The AI answered in an unexpected way.",
+  provider_unreachable: "The AI provider could not be reached.",
+};
+
+function chunksOf(text, size = 11000, max = 10) {
+  const out = [];
+  let cur = "";
+  for (const line of text.split(/\r?\n/)) {
+    if (cur.length + line.length + 1 > size && cur) { out.push(cur); cur = ""; }
+    cur += (cur ? "\n" : "") + line.slice(0, size);
+  }
+  if (cur) out.push(cur);
+  return { chunks: out.slice(0, max), cut: out.length > max };
+}
+
+/** Sends the text to the server's AI in pieces and merges the bookmarks it finds. */
+export async function readWithAi(text, onProgress = () => {}) {
+  const { chunks, cut } = chunksOf(text);
+  const found = new Map();
+  for (let i = 0; i < chunks.length; i++) {
+    onProgress(i + 1, chunks.length);
+    const r = await api("POST", "/import-ai", { text: chunks[i] });
+    for (const b of r.bookmarks) if (!found.has(b.url)) found.set(b.url, { ...b, notes: "", created_at: 0 });
+    if (i < chunks.length - 1) await new Promise((res) => setTimeout(res, 1100));
+  }
+  return { entries: [...found.values()], cut };
+}
+
 // ---------- dialog ----------
 export function openImporter() {
   return openModal((close) => {
     let entries = [];
-    const info = h("div", { class: "muted" }, "Choose an export: HTML (Chrome, Edge, Firefox, Safari, Pocket), JSON (Linkwarden, Omnivore, Karakeep, Raindrop, this app) or CSV.");
+    let source = "";
+    const info = h("div", { class: "muted" }, "Choose a file: browser HTML (Chrome, Edge, Firefox, Safari, Pocket), JSON (Linkwarden, Karakeep, Raindrop, Pinboard, this app), CSV, OPML, Markdown or any text with links. Or paste text below.");
     const err = h("div", { class: "err" });
     const go = h("button", { class: "btn primary", type: "button", disabled: true }, "Import");
-    const file = h("input", { type: "file", accept: ".html,.htm,.json,.csv,text/html,application/json,text/csv", onchange: async () => {
+    const aiBtn = h("button", { class: "btn", type: "button", disabled: true, title: ai.enabled ? "Let the AI read this text, whatever the format" : "Set up an AI provider in Settings first" }, icon("globe"), "Read with AI");
+    const paste = h("textarea", { rows: 4, placeholder: "…or paste text, links or a table here" });
+
+    const summarize = (list, prefix = "") => {
+      const valid = list.filter((e) => OK_URL.test((e.url || "").trim()));
+      const folders = new Set(valid.map((e) => (e.folder || []).join("/")).filter(Boolean));
+      info.textContent = prefix + `${valid.length} bookmarks found in ${folders.size} folders` + (list.length - valid.length ? ` (${list.length - valid.length} skipped: not a web link)` : "") + ". Bookmarks you already have are skipped.";
+      go.disabled = !valid.length;
+    };
+    const load = (name, text) => {
       err.textContent = "";
       go.disabled = true;
-      const f = file.files[0];
-      if (!f) return;
+      source = text;
+      aiBtn.disabled = !ai.enabled || !text.trim();
+      if (!text.trim()) { entries = []; return; }
       try {
-        entries = parseAny(f.name, await f.text());
-        const valid = entries.filter((e) => OK_URL.test((e.url || "").trim()));
-        const folders = new Set(valid.map((e) => (e.folder || []).join("/")).filter(Boolean));
-        info.textContent = `${valid.length} bookmarks found in ${folders.size} folders` + (entries.length - valid.length ? ` (${entries.length - valid.length} skipped: not a web link)` : "") + ". Bookmarks you already have are skipped.";
-        go.disabled = !valid.length;
+        entries = parseAny(name, text);
+        summarize(entries);
+        if (!entries.length) info.textContent = "No bookmarks recognised." + (ai.enabled ? " Try “Read with AI”." : "");
       } catch (e) {
-        err.textContent = "Could not read this file: " + e.message;
+        entries = [];
+        err.textContent = "Could not read this as a standard format: " + e.message + (ai.enabled ? " Try “Read with AI”." : "");
       }
+    };
+    const file = h("input", { type: "file", accept: ".html,.htm,.json,.csv,.tsv,.opml,.xml,.md,.txt,text/*,application/json", onchange: async () => {
+      const f = file.files[0];
+      if (f) { paste.value = ""; load(f.name, await f.text()); }
     } });
+    let timer;
+    paste.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => load("pasted.txt", paste.value), 300); });
+    aiBtn.addEventListener("click", async () => {
+      err.textContent = "";
+      aiBtn.disabled = true;
+      go.disabled = true;
+      try {
+        const r = await readWithAi(source, (i, n) => { info.textContent = `The AI is reading part ${i} of ${n}…`; });
+        entries = r.entries;
+        summarize(entries, "AI: ");
+        if (r.cut) info.textContent += " Only the first part of a very large file was read.";
+      } catch (e) {
+        err.textContent = AI_ERRORS[e.detail] || "The AI could not read this.";
+      } finally { aiBtn.disabled = !ai.enabled || !source.trim(); }
+    });
     go.addEventListener("click", () => {
       const r = runImport(entries);
       toast(`Imported ${r.added} bookmarks` + (r.skipped ? `, ${r.skipped} duplicates skipped` : ""));
       close(true);
     });
+    const exp = (label, fn) => h("button", { class: "btn sm", type: "button", onclick: fn }, icon("download"), label);
     return h("div", { class: "modal-body" },
       h("h3", {}, "Import bookmarks"),
-      file, info, err,
-      h("div", { class: "modal-actions" },
-        h("button", { class: "btn", type: "button", onclick: () => { exportJson(); } }, icon("download"), "Export my bookmarks (JSON)"),
-        h("span", { class: "spacer" }),
-        h("button", { class: "btn", type: "button", onclick: () => close() }, "Cancel"), go));
+      file, paste, info, err,
+      ai.enabled ? h("div", { class: "note" }, "“Read with AI” sends the text to your AI provider. It works with any format, but check the result: the AI can misread.") : null,
+      h("div", { class: "modal-actions" }, aiBtn, h("span", { class: "spacer" }), h("button", { class: "btn", type: "button", onclick: () => close() }, "Cancel"), go),
+      h("div", { class: "field" }, "Export my bookmarks",
+        h("div", { class: "modal-actions" }, exp("HTML", exportHtml), exp("CSV", exportCsv), exp("JSON", exportJson), exp("Markdown", exportMarkdown))));
   });
 }

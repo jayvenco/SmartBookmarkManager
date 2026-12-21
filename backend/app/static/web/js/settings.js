@@ -6,7 +6,7 @@ import { clearOffline, offlineEnabled, setOffline, saveSnapshot } from "./offlin
 import { aiProviderForm } from "./ai-admin.js";
 import { api } from "./api.js";
 import { openModal } from "./dialogs.js";
-import { exportJson, openImporter } from "./importer.js";
+import { exportCsv, exportHtml, exportJson, openImporter } from "./importer.js";
 import { exportSettings, importSettings } from "./settings-io.js";
 import { snapshot, state } from "./state.js";
 import { h, icon, saveStore, store, toast } from "./utils.js";
@@ -159,7 +159,9 @@ export async function openSettings({ onLogout }) {
         h("button", { class: "btn", type: "button", onclick: () => { close(); openRules(); } }, "Rules…")),
       h("div", { class: "modal-actions" },
         h("button", { class: "btn", type: "button", onclick: () => { close(); openImporter(); } }, icon("upload"), "Import"),
-        h("button", { class: "btn", type: "button", onclick: exportJson }, icon("download"), "Export JSON")),
+        h("button", { class: "btn", type: "button", onclick: exportJson }, icon("download"), "JSON"),
+        h("button", { class: "btn", type: "button", onclick: exportHtml }, icon("download"), "HTML"),
+        h("button", { class: "btn", type: "button", onclick: exportCsv }, icon("download"), "CSV")),
       h("div", { class: "field" }, "Move settings to another browser or server",
         h("div", { class: "note" }, "Theme, view options, smart lists, rules and preferences. No bookmarks, keys or passwords. Import the file in the other browser after you log in."),
         h("div", { class: "modal-actions" },

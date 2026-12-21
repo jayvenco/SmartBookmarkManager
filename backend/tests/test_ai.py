@@ -330,3 +330,21 @@ def test_discover_parse_filters_known_and_bad_urls():
 def test_discover_needs_ai(client, admin):
     cookie_login(client)
     assert client.post("/ui/discover", headers=H, json={}).status_code == 409
+
+
+def test_ai_import_clean_requires_url_in_source():
+    from app.services import aiimport
+    src = "see https://real.example/a and https://other.org"
+    items = [
+        {"url": "https://real.example/a", "title": "A", "tags": ["x"], "folder": ["F"]},
+        {"url": "https://invented.net/zzz", "title": "B"},
+        {"url": "javascript:alert(1)"},
+        "junk",
+    ]
+    out = aiimport.clean(items, src)
+    assert [o["url"] for o in out] == ["https://real.example/a"] and out[0]["folder"] == ["F"]
+
+
+def test_import_ai_needs_ai(client, admin):
+    cookie_login(client)
+    assert client.post("/ui/import-ai", headers=H, json={"text": "https://a.com"}).status_code == 409

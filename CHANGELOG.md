@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.18.0
+
+- Import: besides browser HTML, JSON and CSV the importer now reads OPML, Markdown and plain text with links, and recognises the format from the content. You can also paste text.
+- **Read with AI**: for any other format (a messy table, notes, an email, an odd export) the AI provider extracts the bookmarks, folders and tags. Large files are read in parts. Only addresses that really occur in the text are kept; you see the count before importing. `POST /ui/import-ai`.
+- Export: HTML (Netscape format, opens in every browser), CSV, JSON and Markdown, from Settings or the import dialog.
+
 ## 0.17.6
 
 - Extension 0.4.2: a ☰ button in the manager / new tab header hides the left menu so only the tiles remain. The choice is remembered. (The web app already has this button, top left.)

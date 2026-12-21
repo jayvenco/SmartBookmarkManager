@@ -19,7 +19,7 @@ from ..deps import COOKIE_NAME, ui_admin, ui_user, ui_user_allow_change
 from ..models import Board, BoardShare, Bookmark, Collection, Feed, Highlight, Meta, Token, Usage, User
 from ..schemas import ChangePasswordIn, LoginIn, SyncIn
 from ..security import SESSION_TTL, hash_password, hash_token, new_token, sign_session, verify_password
-from ..services import ai, archive, discover, feeds, fetcher, files, previews, rules, screenshot, semantic, shares
+from ..services import ai, aiimport, archive, discover, feeds, fetcher, files, previews, rules, screenshot, semantic, shares
 from ..services import sync as sync_service
 from ..services.search import index_bookmark, search_bookmarks, unindex_bookmark
 from ..services.sync import next_rev
@@ -354,6 +354,29 @@ class AITagIn(BaseModel):
 
 _TAGS: dict[int, list[float]] = {}
 _DISCOVER: dict[int, float] = {}
+
+
+_IMPORT_AI: dict[int, float] = {}
+
+
+class ImportAIIn(BaseModel):
+    text: str = Field(min_length=1, max_length=aiimport.MAX_CHUNK)
+
+
+@router.post("/import-ai")
+def import_with_ai(body: ImportAIIn, user: User = Depends(ui_user), db: Session = Depends(get_db)):
+    """Read bookmarks out of any text with the AI provider. The browser saves the result like a normal import."""
+    cfg = ai.load_config(db)
+    if not ai.is_enabled(cfg):
+        raise HTTPException(409, "ai_not_configured")
+    now = time.time()
+    if now - _IMPORT_AI.get(user.id, 0) < 1:
+        raise HTTPException(429, "too_many_requests")
+    _IMPORT_AI[user.id] = now
+    try:
+        return {"bookmarks": aiimport.extract(cfg, body.text)}
+    except ai.AIError as e:
+        raise HTTPException(502, str(e)) from None
 
 
 class DiscoverIn(BaseModel):
