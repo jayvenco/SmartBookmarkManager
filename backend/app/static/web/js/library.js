@@ -181,7 +181,7 @@ function cardEl(b) {
 
   const grid = view.layout !== "list";
   const outline = view.catColors && catName;
-  const card = h("div", { class: "card" + (outline ? " cat-outline" : "") + (view.selected === b.id ? " sel" : "") + (picked ? " picked" : ""), draggable: true, dataset: { id: b.id } },
+  const card = h("div", { class: "card" + (outline ? " cat-outline" : "") + (view.selected === b.id ? " sel" : "") + (picked ? " picked" : ""), draggable: true, title: grid ? b.title || b.url : undefined, dataset: { id: b.id } },
     grid ? h("div", { class: "pv-wrap" }, previewEl(b),
       h("div", { class: "pv-acts" }, view.selectMode ? h("input", { class: "pickbox", type: "checkbox", checked: picked, tabindex: "-1" }) : [pin, star]),
       h("div", { class: "pv-info" },

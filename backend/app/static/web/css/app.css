@@ -272,3 +272,10 @@ dialog.modal:has(.reader) { width: min(860px, 96vw); }
 .grid .card-foot { padding-top: 2px; line-height: 1.2; }
 .grid .card-foot .acts .btn { padding: 0 6px; }
 .grid .card-foot .acts .btn svg { display: block; }
+
+/* Very small tiles: no room for text or buttons, so only the preview stays (the title is still in the tooltip). */
+.grid .card { container-type: inline-size; }
+@container (max-width: 190px) {
+  .pv-info, .pv-acts, .card-foot { display: none; }
+  .pv-wrap { margin-bottom: -4px; }
+}
