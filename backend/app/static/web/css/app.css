@@ -257,3 +257,4 @@ dialog.modal:has(.reader) { width: min(860px, 96vw); }
 #library.drop-url, .drop-url { outline: 2px dashed var(--accent); outline-offset: -6px; }
 .discover-list { display: grid; gap: 8px; max-height: 50vh; overflow: auto; }
 .discover-item { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; }
+.cat-picker { display: grid; gap: 6px; }

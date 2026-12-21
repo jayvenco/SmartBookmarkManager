@@ -44,6 +44,31 @@ export function categoryOptions(select, selected, { excludeTree = null, none = "
   select.value = selected && state.categories.has(selected) ? selected : "";
 }
 
+const NEW_CATEGORY = "__new__";
+
+/** Category select with "+ New category…" at the end: typing a name creates it when the form is saved. */
+export function categoryPicker(selected, opts = {}) {
+  const select = h("select", {});
+  categoryOptions(select, selected, opts);
+  select.append(h("option", { value: NEW_CATEGORY }, "＋ New category…"));
+  const name = h("input", { class: "hidden", placeholder: "New category name", maxlength: "200" });
+  select.addEventListener("change", () => {
+    const isNew = select.value === NEW_CATEGORY;
+    name.classList.toggle("hidden", !isNew);
+    if (isNew) name.focus();
+  });
+  return {
+    el: h("div", { class: "cat-picker" }, select, name),
+    select,
+    /** Category id (or null); creates the new category first when one was typed. */
+    get() {
+      if (select.value !== NEW_CATEGORY) return select.value || null;
+      const n = name.value.trim();
+      return n ? saveCategory({ name: n }).id : null;
+    },
+  };
+}
+
 const field = (label, control) => h("label", { class: "field" }, label, control);
 const isAdmin = () => state.user.role === "admin";
 
@@ -70,8 +95,7 @@ export function bookmarkDialog({ existing = null, url = "", kind: wanted = "link
     const desc = h("textarea", { rows: 2, placeholder: "Short description" }, existing?.description || "");
     const notes = h("textarea", { rows: isNote ? 10 : 3, placeholder: isNote ? "Write your note…" : "Your notes" }, existing?.notes || "");
     const chips = chipInput({ initial: existing?.tags || [], suggestions: allTagNames(), onEnterEmpty: () => form.requestSubmit() });
-    const cat = h("select", {});
-    categoryOptions(cat, existing?.collection_id);
+    const cat = categoryPicker(existing?.collection_id);
     const status = h("select", {}, ["unread", "reading", "read", "archived"].map((s) => h("option", { value: s }, s[0].toUpperCase() + s.slice(1))));
     status.value = existing?.status === "dead" ? "dead" : existing?.status || "unread";
     if (existing?.status === "dead") status.append(h("option", { value: "dead" }, "Dead link"));
@@ -132,7 +156,7 @@ export function bookmarkDialog({ existing = null, url = "", kind: wanted = "link
       const patch = {
         ...(existing ? {} : { id: newId, kind }),
         url: raw, title: title.value.trim() || (isLink ? raw : notes.value.trim().split("\n")[0].slice(0, 80)), description: desc.value.trim(), notes: notes.value.trim(),
-        tags: chips.get(), collection_id: cat.value || null, status: status.value, starred: starred.checked, pinned: pinned.checked,
+        tags: chips.get(), collection_id: cat.get(), status: status.value, starred: starred.checked, pinned: pinned.checked,
         boards: boardChecks.filter((b) => b.box.checked).map((b) => b.id), image, favicon,
       };
       if (isAdmin() && (!existing || existing.owner_id === state.user.id)) patch.scope = global.checked ? "global" : "private";
@@ -145,7 +169,7 @@ export function bookmarkDialog({ existing = null, url = "", kind: wanted = "link
       field("Title", title),
       isNote ? null : field("Description", desc),
       field("Tags", chips.el),
-      h("div", { class: "row2" }, field("Category", cat), field("Status", status)),
+      h("div", { class: "row2" }, field("Category", cat.el), field("Status", status)),
       boardChecks.length ? field("Collections", h("div", { class: "checklist" }, boardChecks.map((b) => b.el))) : null,
       field(isNote ? "Note" : "Notes", notes),
       h("div", { class: "row2" },
@@ -180,8 +204,7 @@ export function fileDialog({ file = null } = {}) {
     const input = h("input", { type: "file", accept: ACCEPT, required: true });
     const title = h("input", { placeholder: "Title (defaults to the file name)" });
     const chips = chipInput({ initial: [], suggestions: allTagNames(), onEnterEmpty: () => form.requestSubmit() });
-    const cat = h("select", {});
-    categoryOptions(cat, null);
+    const cat = categoryPicker(null);
     const notes = h("textarea", { rows: 2, placeholder: "Your notes" });
     const err = h("div", { class: "err" });
     const submit = h("button", { class: "btn primary", type: "submit" }, "Upload");
@@ -196,7 +219,7 @@ export function fileDialog({ file = null } = {}) {
       submit.disabled = true;
       submit.textContent = "Uploading…";
       const id = uuid();
-      saveBookmark({ id, kind: kindOfFile(f), url: `sbm://file/${id}`, title: title.value.trim() || f.name, tags: chips.get(), collection_id: cat.value || null, notes: notes.value.trim() });
+      saveBookmark({ id, kind: kindOfFile(f), url: `sbm://file/${id}`, title: title.value.trim() || f.name, tags: chips.get(), collection_id: cat.get(), notes: notes.value.trim() });
       try {
         await uploadFile(id, f);
         await pull();
@@ -214,7 +237,7 @@ export function fileDialog({ file = null } = {}) {
       field("Image or PDF (up to " + MAX_UPLOAD_MB + " MB)", input),
       field("Title", title),
       field("Tags", chips.el),
-      field("Category", cat),
+      field("Category", cat.el),
       field("Notes", notes),
       err,
       h("div", { class: "modal-actions" }, h("span", { class: "spacer" }), h("button", { class: "btn", type: "button", onclick: () => close() }, "Cancel"), submit));
@@ -375,18 +398,19 @@ export async function leaveBoardDialog(board) {
 // ---------- move ----------
 export function moveDialog(ids) {
   return openModal((close) => {
-    const sel = h("select", {});
-    categoryOptions(sel, null, { none: "No category" });
+    const picker = categoryPicker(null, { none: "No category" });
+    const sel = picker.select;
     const first = state.bookmarks.get(ids[0]);
     if (ids.length === 1 && first) sel.value = first.collection_id && state.categories.has(first.collection_id) ? first.collection_id : "";
     return h("form", { class: "modal-body", onsubmit: (e) => {
       e.preventDefault();
-      updateBookmarks(ids, () => ({ collection_id: sel.value || null }));
+      const target = picker.get();
+      updateBookmarks(ids, () => ({ collection_id: target }));
       toast(`Moved ${ids.length} bookmark${ids.length === 1 ? "" : "s"}`);
       close(true);
     } },
       h("h3", {}, `Move ${ids.length} bookmark${ids.length === 1 ? "" : "s"}`),
-      field("Category", sel),
+      field("Category", picker.el),
       h("div", { class: "modal-actions" },
         h("span", { class: "spacer" }),
         h("button", { class: "btn", type: "button", onclick: () => close() }, "Cancel"),

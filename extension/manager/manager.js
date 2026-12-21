@@ -212,12 +212,15 @@ async function openBookmark(b) {
 let editing = null;
 let editChips = null;
 
-function fillCollectionSelect(select, selected, excludeId) {
+const NEW_CATEGORY = "__new__";
+
+function fillCollectionSelect(select, selected, excludeId, allowNew = false) {
   select.replaceChildren(new Option("— None —", ""));
   const banned = excludeId ? descendantIds(excludeId) : new Set();
   for (const c of flattenCollections(data.collections)) {
     if (!banned.has(c.id)) select.append(new Option("  ".repeat(c.depth) + c.name, c.id));
   }
+  if (allowNew) select.append(new Option("+ New category…", NEW_CATEGORY));
   select.value = selected || "";
 }
 
@@ -232,7 +235,9 @@ async function openEditDialog(b) {
   $("e-tags").replaceChildren();
   editChips = createChipInput($("e-tags"), { suggestions: allTags(data.bookmarks).map(([t]) => t) });
   editChips.set(b.tags || []);
-  fillCollectionSelect($("e-collection"), b.collection_id);
+  fillCollectionSelect($("e-collection"), b.collection_id, null, true);
+  $("e-new-collection").value = "";
+  $("e-new-collection").classList.add("hidden");
   const isOwner = data.user && b.owner_id === data.user.id;
   $("e-global-row").classList.toggle("hidden", !(data.user?.role === "admin" && isOwner));
   $("e-global").checked = b.scope === "global";
@@ -241,14 +246,25 @@ async function openEditDialog(b) {
   $("edit").showModal();
 }
 
+$("e-collection").addEventListener("change", (e) => {
+  const isNew = e.target.value === NEW_CATEGORY;
+  $("e-new-collection").classList.toggle("hidden", !isNew);
+  if (isNew) $("e-new-collection").focus();
+});
+
 $("edit-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   try {
+    let collectionId = $("e-collection").value || null;
+    if (collectionId === NEW_CATEGORY) {
+      const name = $("e-new-collection").value.trim();
+      collectionId = name ? (await saveCollection({ name })).id : null;
+    }
     const fields = {
       title: $("e-title").value.trim(),
       url: $("e-url").value.trim(),
       tags: editChips.get(),
-      collection_id: $("e-collection").value || null,
+      collection_id: collectionId,
       status: $("e-status").value,
       notes: $("e-notes").value.trim(),
     };

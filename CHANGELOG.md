@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.1
+
+- Create categories on the fly: the Category field in the new/edit bookmark, upload and move dialogs ends with "+ New category…". Type a name and it is created when you save. The extension's edit dialog (0.4.1) has the same option; the quick-add popup already had it.
+
 ## 0.17.0
 
 - Extension 0.4.0: the manager / new tab page is now a speed-dial grid of square tiles (picture on top, name below, outline colour per category). The toolbar switch goes back to the card view. Tiles show the server's preview image when there is one, otherwise the favicon or a letter.
