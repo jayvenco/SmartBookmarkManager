@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.4
+
+- Cards with a preview image no longer show the small favicon/letter badge in the middle of the image. Cards without a preview still show the coloured tile.
+
 ## 0.17.3
 
 - Card layout: the favicon, domain/URL and the separate title and tag rows are gone. The name sits on the preview image (bottom, on a dark fade) together with the tags, and pin/star are in the top-right corner of the image. The list layout is unchanged.

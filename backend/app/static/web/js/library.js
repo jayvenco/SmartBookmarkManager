@@ -153,7 +153,6 @@ function previewEl(b) {
   if (src) {
     const img = h("img", { class: "cover", src, alt: "", loading: "lazy", onerror: placeholder });
     box.append(img);
-    if (link) box.append(h("span", { class: "badge" }, favTile(b)));
     box.append(...[formats(), descOverlay()].filter(Boolean));
   } else placeholder();
   return box;
