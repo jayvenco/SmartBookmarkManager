@@ -320,6 +320,13 @@ $("c-delete").addEventListener("click", async () => {
 });
 
 // ---------- header + misc ----------
+const applySide = () => document.querySelector(".layout").classList.toggle("no-side", localStorage.getItem("sbm.hideSide") === "1");
+applySide();
+$("toggle-side").addEventListener("click", () => {
+  localStorage.setItem("sbm.hideSide", localStorage.getItem("sbm.hideSide") === "1" ? "0" : "1");
+  applySide();
+});
+
 for (const btn of document.querySelectorAll("#layout button")) {
   btn.classList.toggle("on", btn.dataset.layout === state.layout);
   btn.addEventListener("click", () => {

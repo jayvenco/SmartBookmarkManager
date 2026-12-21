@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.6
+
+- Extension 0.4.2: a ☰ button in the manager / new tab header hides the left menu so only the tiles remain. The choice is remembered. (The web app already has this button, top left.)
+
 ## 0.17.5
 
 - Card footer (date, open, edit, move, delete) is more compact: less space above and below the text.

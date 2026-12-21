@@ -55,3 +55,6 @@ li.tile-item .edit { position: absolute; top: 4px; right: 4px; padding: 0 6px; l
 li.tile-item:hover .edit { opacity: 1; }
 li.tile-item.unread .label::before { content: "● "; color: var(--accent); font-size: 8px; }
 li.tile-item.archived { opacity: .6; }
+#toggle-side { padding: 5px 10px; }
+.layout.no-side { grid-template-columns: 1fr; }
+.layout.no-side aside { display: none; }
