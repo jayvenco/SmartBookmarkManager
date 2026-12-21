@@ -258,3 +258,13 @@ dialog.modal:has(.reader) { width: min(860px, 96vw); }
 .discover-list { display: grid; gap: 8px; max-height: 50vh; overflow: auto; }
 .discover-item { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; }
 .cat-picker { display: grid; gap: 6px; }
+.pv-wrap { position: relative; margin: -12px -12px 0; }
+.pv-wrap .card-preview { margin: 0; }
+.pv-wrap .card-preview .badge { top: 38%; }
+.pv-acts { position: absolute; top: 5px; right: 6px; z-index: 3; display: flex; gap: 2px; padding: 1px 3px; border-radius: 8px; background: color-mix(in srgb, var(--bg) 62%, transparent); backdrop-filter: blur(4px); }
+.pv-acts .icon-btn { padding: 2px; }
+.pv-acts .pickbox { margin: 3px; }
+.pv-info { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 14px 10px 6px; display: grid; gap: 3px; pointer-events: none; background: linear-gradient(to top, rgba(0, 0, 0, .78), rgba(0, 0, 0, 0)); color: #fff; }
+.pv-info .card-title { color: #fff; -webkit-line-clamp: 2; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
+.pv-info .tag { pointer-events: auto; }
+.pv-info .pv-more { font-size: calc(var(--fs, 13px) * .6); opacity: .8; }

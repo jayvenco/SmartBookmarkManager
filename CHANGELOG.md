@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.3
+
+- Card layout: the favicon, domain/URL and the separate title and tag rows are gone. The name sits on the preview image (bottom, on a dark fade) together with the tags, and pin/star are in the top-right corner of the image. The list layout is unchanged.
+
 ## 0.17.2
 
 - AI settings: the Claude and OpenAI model fields are now dropdowns with recent models (Claude Haiku/Sonnet/Opus 5.5 and Fable 5.2; GPT-5, GPT-5 mini/nano, GPT-4.1, GPT-4.1 mini, GPT-4o, GPT-4o mini). "Other…" still accepts any model id.

@@ -176,17 +176,23 @@ function cardEl(b) {
     onclick: (e) => { e.stopPropagation(); saveBookmark({ pinned: !b.pinned }, b); } }, icon("pin"));
   const tags = (b.tags || []).slice(0, 4);
 
+  const grid = view.layout !== "list";
   const outline = view.catColors && catName;
   const card = h("div", { class: "card" + (outline ? " cat-outline" : "") + (view.selected === b.id ? " sel" : "") + (picked ? " picked" : ""), draggable: true, dataset: { id: b.id } },
-    previewEl(b),
+    grid ? h("div", { class: "pv-wrap" }, previewEl(b),
+      h("div", { class: "pv-acts" }, view.selectMode ? h("input", { class: "pickbox", type: "checkbox", checked: picked, tabindex: "-1" }) : [pin, star]),
+      h("div", { class: "pv-info" },
+        h("div", { class: "card-title", title: b.title }, b.status === "unread" ? h("span", { class: "unread-dot", style: { display: "inline-block", marginRight: "6px", verticalAlign: "middle" } }) : null, b.title || b.url),
+        tags.length ? h("div", { class: "card-tags" }, tags.map((t) => tagChip(t, (e) => { e.stopPropagation(); toggleTag(t); }, view.tags.has(t))), b.tags.length > 4 ? h("span", { class: "pv-more" }, `+${b.tags.length - 4}`) : null) : null))
+    : [previewEl(b),
     h("div", { class: "card-head" },
       favTile(b),
       h("div", { class: "grow" },
         h("div", { class: "card-title", title: b.title }, b.status === "unread" ? h("span", { class: "unread-dot", style: { display: "inline-block", marginRight: "6px", verticalAlign: "middle" } }) : null, b.title || b.url),
         h("div", { class: "card-domain ellipsis" }, cardSubtitle(b))),
-      view.selectMode ? h("input", { class: "pickbox", type: "checkbox", checked: picked, tabindex: "-1" }) : h("span", { style: { display: "flex" } }, pin, star)),
+      view.selectMode ? h("input", { class: "pickbox", type: "checkbox", checked: picked, tabindex: "-1" }) : h("span", { style: { display: "flex" } }, pin, star))],
     b.kind === "note" ? (b.notes ? h("div", { class: "card-desc" }, b.notes.slice(0, 240)) : null) : null,
-    tags.length ? h("div", { class: "card-tags" }, tags.map((t) => tagChip(t, (e) => { e.stopPropagation(); toggleTag(t); }, view.tags.has(t))), b.tags.length > 4 ? h("span", { class: "muted" }, `+${b.tags.length - 4}`) : null) : null,
+    !grid && tags.length ? h("div", { class: "card-tags" }, tags.map((t) => tagChip(t, (e) => { e.stopPropagation(); toggleTag(t); }, view.tags.has(t))), b.tags.length > 4 ? h("span", { class: "muted" }, `+${b.tags.length - 4}`) : null) : null,
     h("div", { class: "card-foot" },
       catName ? h("span", { class: "ellipsis", style: { maxWidth: "90px" }, title: catName }, icon("folder", 12), " ", catName) : null,
       b.scope === "global" ? h("span", { title: "Global" }, icon("globe", 12)) : null,
