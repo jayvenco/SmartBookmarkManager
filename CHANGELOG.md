@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.5
+
+- Card footer (date, open, edit, move, delete) is more compact: less space above and below the text.
+
 ## 0.17.4
 
 - Cards with a preview image no longer show the small favicon/letter badge in the middle of the image. Cards without a preview still show the coloured tile.

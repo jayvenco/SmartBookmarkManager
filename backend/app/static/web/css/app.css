@@ -268,3 +268,7 @@ dialog.modal:has(.reader) { width: min(860px, 96vw); }
 .pv-info .card-title { color: #fff; -webkit-line-clamp: 2; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
 .pv-info .tag { pointer-events: auto; }
 .pv-info .pv-more { font-size: calc(var(--fs, 13px) * .6); opacity: .8; }
+.grid .card { padding-bottom: 4px; gap: 2px; }
+.grid .card-foot { padding-top: 2px; line-height: 1.2; }
+.grid .card-foot .acts .btn { padding: 0 6px; }
+.grid .card-foot .acts .btn svg { display: block; }
