@@ -265,7 +265,11 @@ dialog.modal:has(.reader) { width: min(860px, 96vw); }
 .pv-acts .icon-btn { padding: 2px; }
 .pv-acts .pickbox { margin: 3px; }
 .pv-info { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 14px 10px 6px; display: grid; gap: 3px; pointer-events: none; background: linear-gradient(to top, rgba(0, 0, 0, .78), rgba(0, 0, 0, 0)); color: #fff; }
-.pv-info .card-title { color: #fff; -webkit-line-clamp: 2; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
+.pv-info .card-title { color: #fff; font-size: calc(var(--fs, 13px) * 1.15); -webkit-line-clamp: 2; overflow-wrap: anywhere; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
+/* Hover shows the whole title when it was cut off; a very long one runs on below the preview. */
+.grid .card:hover { z-index: 4; }
+.card:hover .pv-info { top: 0; bottom: auto; min-height: 100%; box-sizing: border-box; align-content: end; background: linear-gradient(to top, rgba(0, 0, 0, .92), rgba(0, 0, 0, .7) 45%, rgba(0, 0, 0, 0)); }
+.card:hover .pv-info .card-title { display: block; -webkit-line-clamp: unset; }
 .pv-info .tag { pointer-events: auto; }
 .pv-info .pv-more { font-size: calc(var(--fs, 13px) * .6); opacity: .8; }
 .grid .card { padding-bottom: 4px; gap: 2px; }
@@ -278,4 +282,7 @@ dialog.modal:has(.reader) { width: min(860px, 96vw); }
 @container (max-width: 190px) {
   .pv-info, .pv-acts, .card-foot { display: none; }
   .pv-wrap { margin-bottom: -4px; }
+  .card:hover .pv-info { display: grid; padding: 10px 6px 4px; }
+  .card:hover .pv-info .card-title { font-size: var(--fs, 13px); }
+  .pv-info .card-tags { display: none; }
 }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.20.1
+
+- Larger title text on preview tiles (web app and extension 0.5.1).
+- Hovering a tile shows the complete title when it was cut off. A very long one runs on below the tile; other tiles do not move. This also works on the very small tiles, which otherwise show only the preview.
+
 ## 0.20.0
 
 - Extension 0.5.0: add bookmarks from the extension by typing or pasting a link. The manager / new tab page has a **+ New bookmark** button (or press `N`), and you can drop a link from another tab onto the page.
