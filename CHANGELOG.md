@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.20.0
+
+- Extension 0.5.0: add bookmarks from the extension by typing or pasting a link. The manager / new tab page has a **+ New bookmark** button (or press `N`), and you can drop a link from another tab onto the page.
+- The toolbar popup now has an editable **Address** field. On a new tab it starts empty, so you can paste a link instead of saving the new-tab page itself.
+
 ## 0.19.1
 
 - Very small tiles (smallest card size, or any tile narrower than about 190 px) now show only the preview: the title and tags, the pin/star buttons and the footer are left out. The title stays available as a tooltip; click still opens the bookmark and the detail panel.

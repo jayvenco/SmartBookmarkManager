@@ -3,7 +3,7 @@ import { getConfig } from "../lib/config.js";
 import { prunePreviews, previewUrl } from "../lib/previews.js";
 import {
   allTags, canEdit, deleteBookmark, deleteCollection, domainOf, flattenCollections, listBookmarks,
-  listCollections, recordOpen, requestSync, saveBookmark, saveCollection, usageMap,
+  listCollections, findByUrl, recordOpen, requestSync, saveBookmark, saveCollection, toUrl, usageMap,
 } from "../lib/store.js";
 
 const $ = (id) => document.getElementById(id);
@@ -159,7 +159,7 @@ function renderList() {
   const colName = new Map(data.collections.map((c) => [c.id, c.name]));
   $("summary").textContent = `${rows.length} bookmark${rows.length === 1 ? "" : "s"}` + (state.tags.size ? ` · tags: ${[...state.tags].join(" + ")}` : "");
   $("empty").classList.toggle("hidden", rows.length > 0);
-  $("empty").textContent = data.bookmarks.length ? "No bookmarks match these filters." : "No bookmarks yet. Press Alt+Shift+B on any page to add one.";
+  $("empty").textContent = data.bookmarks.length ? "No bookmarks match these filters." : "No bookmarks yet. Use “New bookmark”, or press Alt+Shift+B on any page.";
 
   $("list").className = state.layout;
   if (state.layout === "tiles") {
@@ -224,9 +224,11 @@ function fillCollectionSelect(select, selected, excludeId, allowNew = false) {
   select.value = selected || "";
 }
 
-async function openEditDialog(b) {
+/** Edit `b`, or create a new bookmark when `b` is null (`preset`: url and title of a dropped link). */
+async function openEditDialog(b, preset = {}) {
   editing = b;
-  const writable = await canEdit(b);
+  const writable = b ? await canEdit(b) : true;
+  b = b || { title: preset.title || "", url: preset.url || "", status: "unread", tags: [], collection_id: state.view === "collection" ? state.collection : null };
   $("e-title").value = b.title;
   $("e-url").value = b.url;
   $("e-notes").value = b.notes || "";
@@ -238,11 +240,12 @@ async function openEditDialog(b) {
   fillCollectionSelect($("e-collection"), b.collection_id, null, true);
   $("e-new-collection").value = "";
   $("e-new-collection").classList.add("hidden");
-  const isOwner = data.user && b.owner_id === data.user.id;
+  const isOwner = data.user && (!editing || b.owner_id === data.user.id);
   $("e-global-row").classList.toggle("hidden", !(data.user?.role === "admin" && isOwner));
   $("e-global").checked = b.scope === "global";
   for (const e of $("edit-form").querySelectorAll("input, select, textarea, #e-save, #e-delete")) e.disabled = !writable;
-  $("edit-title").textContent = writable ? "Edit bookmark" : "Global bookmark (read-only)";
+  $("edit-title").textContent = !editing ? "New bookmark" : writable ? "Edit bookmark" : "Global bookmark (read-only)";
+  $("e-delete").classList.toggle("hidden", !editing);
   $("edit").showModal();
 }
 
@@ -255,14 +258,28 @@ $("e-collection").addEventListener("change", (e) => {
 $("edit-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   try {
+    // An untouched address is kept as stored (it may use a scheme that cannot be typed here).
+    const typed = $("e-url").value.trim();
+    const url = editing && typed === editing.url ? typed : toUrl(typed);
+    if (!url) {
+      $("e-error").textContent = "Enter a web address, such as https://example.com.";
+      return;
+    }
+    const duplicate = editing ? null : await findByUrl(url);
+    if (duplicate) {
+      $("edit").close();
+      await openEditDialog(duplicate);
+      $("e-error").textContent = "Already bookmarked. You are now editing that one.";
+      return;
+    }
     let collectionId = $("e-collection").value || null;
     if (collectionId === NEW_CATEGORY) {
       const name = $("e-new-collection").value.trim();
       collectionId = name ? (await saveCollection({ name })).id : null;
     }
     const fields = {
-      title: $("e-title").value.trim(),
-      url: $("e-url").value.trim(),
+      title: $("e-title").value.trim() || domainOf(url) || url,
+      url,
       tags: editChips.get(),
       collection_id: collectionId,
       status: $("e-status").value,
@@ -282,6 +299,25 @@ $("e-delete").addEventListener("click", async () => {
   await deleteBookmark(editing);
   $("edit").close();
   load();
+});
+
+// ---------- add ----------
+$("new-bookmark").addEventListener("click", () => openEditDialog(null));
+
+// Drop a link from another tab or window onto the page to add it.
+let ownDrag = false; // tiles and images dragged within this page are not new links
+document.addEventListener("dragstart", () => { ownDrag = true; });
+document.addEventListener("dragend", () => { ownDrag = false; });
+const isLinkDrag = (e) => !ownDrag && !$("edit").open && !$("coll-dialog").open && e.dataTransfer.types.includes("text/uri-list");
+document.addEventListener("dragover", (e) => { if (isLinkDrag(e)) e.preventDefault(); });
+document.addEventListener("drop", (e) => {
+  if (!isLinkDrag(e)) return;
+  e.preventDefault();
+  const url = e.dataTransfer.getData("text/uri-list").split(/\r?\n/).find((line) => line && !line.startsWith("#"));
+  if (!url) return;
+  const html = e.dataTransfer.getData("text/html");
+  const title = html ? new DOMParser().parseFromString(html, "text/html").querySelector("a")?.textContent.trim() : "";
+  openEditDialog(null, { url, title: title && title !== url ? title : "" });
 });
 
 // ---------- collection dialog ----------
@@ -346,9 +382,14 @@ $("sync").addEventListener("click", async () => {
   load();
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "/" && !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) {
+  if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+  if ($("edit").open || $("coll-dialog").open) return;
+  if (e.key === "/") {
     e.preventDefault();
     $("search").focus();
+  } else if (e.key === "n") {
+    e.preventDefault();
+    openEditDialog(null);
   }
 });
 

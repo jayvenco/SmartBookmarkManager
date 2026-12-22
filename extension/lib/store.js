@@ -23,6 +23,20 @@ export function normalizeUrl(raw) {
   }
 }
 
+/** Accepts what people type or paste ("example.com/page"); returns "" when it is not an address. */
+export function toUrl(raw) {
+  let s = String(raw || "").trim();
+  if (!s || /\s/.test(s)) return "";
+  if (!/^[a-z][a-z0-9+.-]*:(?!\d)/i.test(s)) s = "https://" + s; // "nas:8080" is a host and port, not a scheme
+  if (!/^(https?|ftp|file|edge|chrome):/i.test(s)) return "";
+  try {
+    new URL(s);
+    return s;
+  } catch (_) {
+    return "";
+  }
+}
+
 export function normalizeTags(tags) {
   const seen = new Set();
   const out = [];

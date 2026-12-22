@@ -58,3 +58,4 @@ li.tile-item.archived { opacity: .6; }
 #toggle-side { padding: 5px 10px; }
 .layout.no-side { grid-template-columns: 1fr; }
 .layout.no-side aside { display: none; }
+header #new-bookmark { white-space: nowrap; }

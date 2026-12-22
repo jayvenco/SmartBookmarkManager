@@ -16,10 +16,13 @@
   <div id="existing-note" class="note hidden">Already bookmarked. Editing the existing one.</div>
   <div id="readonly-note" class="note hidden">This is a global bookmark managed by an admin (read-only).</div>
 
-  <label>Name
-    <input id="title" required>
+  <label>Address
+    <input id="url" inputmode="url" spellcheck="false" placeholder="Paste or type a link">
   </label>
-  <div id="url" class="muted url"></div>
+
+  <label>Name
+    <input id="title" placeholder="Taken from the address when empty">
+  </label>
 
   <label>Tags
     <div id="tags" class="chips"></div>

@@ -11,6 +11,7 @@
 <header>
   <button id="toggle-side" class="ghost" type="button" title="Show or hide the menu">☰</button>
   <strong class="brand">Bookmarks</strong>
+  <button id="new-bookmark" type="button" title="New bookmark (N)">+ New bookmark</button>
   <input id="search" type="search" placeholder="Search name, URL, notes, tags…  ( / )" autocomplete="off">
   <select id="sort" aria-label="Sort">
     <option value="recent">Recently added</option>
@@ -42,8 +43,8 @@
 <dialog id="edit">
   <form id="edit-form" method="dialog">
     <h3 id="edit-title">Edit bookmark</h3>
-    <label>Name <input id="e-title" required></label>
-    <label>URL <input id="e-url" type="url" required></label>
+    <label>URL <input id="e-url" inputmode="url" spellcheck="false" placeholder="Paste or type a link" required></label>
+    <label>Name <input id="e-title" placeholder="Taken from the address when empty"></label>
     <label>Tags <div id="e-tags" class="chips"></div></label>
     <label>Category <select id="e-collection"></select></label>
     <input id="e-new-collection" class="hidden" placeholder="New category name">

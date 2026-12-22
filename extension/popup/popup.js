@@ -1,6 +1,6 @@
 import { createChipInput } from "../lib/chips.js";
 import { getConfig, setConfig } from "../lib/config.js";
-import { allTags, canEdit, deleteBookmark, findByUrl, flattenCollections, listBookmarks, listCollections, normalizeUrl, saveBookmark, saveCollection } from "../lib/store.js";
+import { allTags, canEdit, deleteBookmark, findByUrl, flattenCollections, listBookmarks, listCollections, saveBookmark, saveCollection, toUrl } from "../lib/store.js";
 
 const $ = (id) => document.getElementById(id);
 const NEW = "__new__";
@@ -11,10 +11,14 @@ let existing = null;
 let editable = true;
 let chips;
 
+/** New-tab pages and extension pages are not something to bookmark: start with an empty address instead. */
+const isBlankPage = (url) => !url || /^(about|chrome-extension|extension):|^(edge|chrome):\/\/newtab/i.test(url);
+
 async function currentPage() {
   if (isWindow) return { url: params.get("url"), title: params.get("title") || params.get("url") };
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  return { url: tab?.url || "", title: tab?.title || tab?.url || "" };
+  const url = tab?.url || "";
+  return isBlankPage(url) ? { url: "", title: "" } : { url, title: tab.title || url };
 }
 
 function fillCollections(collections, selected) {
@@ -38,26 +42,40 @@ async function init() {
   const [bookmarks, collections] = await Promise.all([listBookmarks(), listCollections()]);
   chips = createChipInput($("tags"), { suggestions: allTags(bookmarks).map(([t]) => t), onEnterEmpty: save });
 
-  existing = page.url ? await findByUrl(page.url) : null;
-  editable = existing ? await canEdit(existing) : true;
-
-  $("title").value = existing?.title || page.title;
-  $("url").textContent = normalizeUrl(page.url);
-  $("notes").value = existing?.notes || "";
-  chips.set(existing?.tags || []);
-  fillCollections(collections, existing ? existing.collection_id : cfg.lastCollection);
-
-  if (existing) {
-    $("existing-note").classList.remove("hidden");
-    if (editable) $("delete").classList.remove("hidden");
-  }
-  if (!editable) {
-    $("readonly-note").classList.remove("hidden");
-    for (const el of $("form").querySelectorAll("input, select, textarea, #save")) el.disabled = true;
-  }
-  $("title").focus();
-  $("title").select();
+  $("url").value = page.url;
+  fillCollections(collections, cfg.lastCollection);
+  await adopt(page.url, page.title);
+  const first = page.url ? $("title") : $("url");
+  first.focus();
+  first.select();
 }
+
+/** Show the bookmark that already has this address, or a fresh form for a new one. */
+async function adopt(url, pageTitle = "") {
+  const found = url ? await findByUrl(url) : null;
+  if (!found && existing) {
+    // Moving away from a stored bookmark: do not carry its details over to another address.
+    $("title").value = $("notes").value = "";
+    chips.set([]);
+  }
+  existing = found;
+  editable = found ? await canEdit(found) : true;
+  if (found) {
+    $("title").value = found.title;
+    $("notes").value = found.notes || "";
+    chips.set(found.tags || []);
+    $("collection").value = found.collection_id || "";
+  } else if (pageTitle) {
+    $("title").value = pageTitle;
+  }
+  $("existing-note").classList.toggle("hidden", !found);
+  $("delete").classList.toggle("hidden", !(found && editable));
+  $("readonly-note").classList.toggle("hidden", editable);
+  // The address stays usable so another link can still be added.
+  for (const el of $("form").querySelectorAll("input:not(#url), select, textarea, #save")) el.disabled = !editable;
+}
+
+$("url").addEventListener("change", () => adopt(toUrl($("url").value)));
 
 $("collection").addEventListener("change", (e) => {
   const isNew = e.target.value === NEW;
@@ -67,12 +85,19 @@ $("collection").addEventListener("change", (e) => {
 
 async function save() {
   $("error").textContent = "";
-  const page = await currentPage();
-  const url = existing?.url || page.url;
-  if (!/^(https?|ftp|file|edge|chrome):/i.test(url)) {
-    $("error").textContent = "This page cannot be bookmarked.";
+  const typed = toUrl($("url").value);
+  if (!typed) {
+    $("error").textContent = "Enter a web address, such as https://example.com.";
+    $("url").focus();
     return;
   }
+  // Enter can beat the change event: match the typed address before saving.
+  if ((await findByUrl(typed))?.id !== existing?.id) {
+    await adopt(typed);
+    if (existing) return;
+  }
+  if (!editable) return;
+  const url = existing?.url || typed;
   try {
     let collectionId = $("collection").value || null;
     if (collectionId === NEW) {
@@ -103,7 +128,7 @@ $("form").addEventListener("keydown", (e) => {
   if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
     e.preventDefault();
     save();
-  } else if (e.key === "Enter" && e.target.id === "title") {
+  } else if (e.key === "Enter" && (e.target.id === "title" || e.target.id === "url")) {
     e.preventDefault();
     save();
   }
