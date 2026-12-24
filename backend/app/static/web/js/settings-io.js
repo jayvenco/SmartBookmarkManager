@@ -5,7 +5,7 @@ import { applyText } from "./settings.js";
 import { h, toast } from "./utils.js";
 
 const TEXT_KEYS = ["font", "fs", "tagScale"];
-const VIEW_KEYS = ["sort", "layout", "cardSize", "gap", "catColors", "hideUntagged", "sidebar", "detail"];
+const VIEW_KEYS = ["sort", "layout", "cardSize", "gap", "catColors", "hideUntagged", "notesLayout", "sidebar", "detail"];
 
 export async function exportSettings() {
   const server = await api("GET", "/settings-export");

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.22.0
+
+- **Notes** in the sidebar (web app): a split screen with note previews on the left, as a list or grid, and the chosen note on the right. Search, filter by category, write in place with automatic saving, pin and delete.
+- Link a note to a category from the note itself (or create one there). The note then also shows up in that category next to its links, and stays readable on its own. Opening a note anywhere in the app now goes to this screen.
+- Fix: with the sidebar hidden (also on narrow screens) the main area collapsed to nothing.
+
 ## 0.21.0
 
 - Drag a category onto another category to make it a subcategory (web app sidebar and extension 0.5.2). Its own subcategories and bookmarks come along. Drop it on the **Categories** heading to move it back to the top level. A category cannot be dropped into its own subcategory.

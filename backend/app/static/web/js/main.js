@@ -4,6 +4,7 @@ import { showAuth } from "./auth.js";
 import { bookmarkDialog } from "./dialogs.js";
 import { renderDetail } from "./detail.js";
 import { initLibrary, renderLibrary } from "./library.js";
+import { focusNoteSearch, initNotes, leaveNotes, newNote, renderNotes } from "./notes.js";
 import { openSettings } from "./settings.js";
 import { loadPrefs } from "./archive.js";
 import { loadSmart } from "./smartlists.js";
@@ -60,12 +61,14 @@ async function boot() {
   watchOffline();
 }
 
-let shell, sidebarEl, libraryEl, detailEl, statusEl;
+let shell, sidebarEl, mainEl, libraryEl, notesEl, detailEl, statusEl;
 
 function buildShell() {
   statusEl = h("span", { class: "status-pill" });
   sidebarEl = h("aside", { id: "sidebar" });
-  libraryEl = h("main", { id: "main" });
+  libraryEl = h("div", { class: "library" });
+  notesEl = h("div", { class: "notes-screen hidden" });
+  mainEl = h("main", { id: "main" }, libraryEl, notesEl);
   detailEl = h("aside", { id: "detail" });
   shell = h("div", { class: "shell" },
     h("header", { class: "topbar" },
@@ -77,9 +80,10 @@ function buildShell() {
       h("button", { class: "btn", type: "button", onclick: () => bookmarkDialog() }, icon("plus"), "New"),
       h("button", { class: "icon-btn", type: "button", title: "Settings", onclick: () => openSettings({ onLogout: () => { state.user = null; boot(); } }) }, icon("settings")),
       h("button", { class: "icon-btn", type: "button", title: "Toggle details", onclick: () => setView({ detail: !view.detail }) }, icon("sideRight"))),
-    sidebarEl, libraryEl, detailEl);
+    sidebarEl, mainEl, detailEl);
   root.replaceChildren(shell);
   initLibrary(libraryEl);
+  initNotes(notesEl);
   booted = true;
   render();
 }
@@ -91,9 +95,14 @@ function render() {
   requestAnimationFrame(() => {
     queued = false;
     shell.classList.toggle("no-sidebar", !view.sidebar);
-    shell.classList.toggle("no-detail", !view.detail);
+    const onNotes = view.mode === "notes";
+    shell.classList.toggle("no-detail", !view.detail || onNotes); // the Notes screen has its own preview
+    mainEl.classList.toggle("notes-mode", onNotes);
+    libraryEl.classList.toggle("hidden", onNotes);
+    notesEl.classList.toggle("hidden", !onNotes);
     renderSidebar(sidebarEl);
-    renderLibrary();
+    if (onNotes) renderNotes();
+    else { leaveNotes(); renderLibrary(); }
     if (!detailEl.contains(document.activeElement)) renderDetail(detailEl); // never wipe a note being typed
     renderStatus();
   });
@@ -121,8 +130,8 @@ document.addEventListener("keydown", (e) => {
     return;
   }
   if (typing() || e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.key === "/") { e.preventDefault(); document.querySelector(".toolbar .filter input")?.focus(); }
-  else if (e.key === "n") { e.preventDefault(); bookmarkDialog(); }
+  if (e.key === "/") { e.preventDefault(); if (view.mode === "notes") focusNoteSearch(); else document.querySelector(".toolbar .filter input")?.focus(); }
+  else if (e.key === "n") { e.preventDefault(); if (view.mode === "notes") newNote(); else bookmarkDialog(); }
   else if (e.key === "x") { resetFilters(); }
 });
 

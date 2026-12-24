@@ -8,7 +8,7 @@ import { saveStore, store } from "./utils.js";
 export { matchesQuery } from "./query.js";
 
 export const view = {
-  mode: "all", // all | starred | recent | unread | archived | global | category | board | smart
+  mode: "all", // all | starred | recent | unread | archived | global | category | board | smart | notes
   smart: null, // smart list id
   category: null,
   board: null,
@@ -24,6 +24,8 @@ export const view = {
   sidebar: store("sidebar", true),
   detail: store("detail", true),
   selected: null, // bookmark id shown in the detail panel
+  note: null, // note open on the Notes screen
+  notesLayout: store("notesLayout", "list"),
   selectMode: false,
   picked: new Set(), // bulk selection
   lastPicked: null,
@@ -34,7 +36,7 @@ export function setView(patch) {
   const filterChanged = ["mode", "category", "board", "smart", "q", "status", "sort"].some((k) => k in patch && patch[k] !== view[k]);
   Object.assign(view, patch);
   if (filterChanged) view.limit = 120;
-  for (const k of ["sort", "layout", "sidebar", "detail", "cardSize", "gap", "catColors", "hideUntagged"]) if (k in patch) saveStore(k, view[k]);
+  for (const k of ["sort", "layout", "sidebar", "detail", "cardSize", "gap", "catColors", "hideUntagged", "notesLayout"]) if (k in patch) saveStore(k, view[k]);
   refreshContentHits();
   emit("view");
 }
@@ -159,9 +161,10 @@ function inViewIgnoringStatus(b) {
 
 export function counts() {
   const lists = smart.lists.map((l) => ({ id: l.id, parsed: parseQuery(l.query), n: 0 }));
-  const c = { bySmart: new Map(), all: 0, starred: 0, recent: 0, unread: 0, archived: 0, global: 0, byCategory: new Map(), byBoard: new Map(), tags: new Map() };
+  const c = { bySmart: new Map(), notes: 0, all: 0, starred: 0, recent: 0, unread: 0, archived: 0, global: 0, byCategory: new Map(), byBoard: new Map(), tags: new Map() };
   const now = Date.now();
   for (const b of state.bookmarks.values()) {
+    if (b.kind === "note" && b.status !== "archived") c.notes++; // the Notes screen shows every note
     if (hidden(b)) continue;
     const archived = b.status === "archived";
     if (archived) c.archived++;

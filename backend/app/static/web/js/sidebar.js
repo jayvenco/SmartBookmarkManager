@@ -52,6 +52,7 @@ export function renderSidebar(root) {
   const m = (mode) => view.mode === mode;
   const library = [
     navItem({ ico: "book", label: "All bookmarks", count: c.all, active: m("all"), onclick: () => setView({ mode: "all" }) }),
+    navItem({ ico: "edit", label: "Notes", count: c.notes, active: m("notes"), onclick: () => setView({ mode: "notes" }) }),
     navItem({ ico: "star", label: "Starred", count: c.starred, active: m("starred"), onclick: () => setView({ mode: "starred" }) }),
     navItem({ ico: "clock", label: "Recently added", count: c.recent, active: m("recent"), onclick: () => setView({ mode: "recent" }) }),
     navItem({ ico: "check", label: "Unread", count: c.unread, active: m("unread"), onclick: () => setView({ mode: "unread" }) }),

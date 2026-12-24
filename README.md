@@ -12,6 +12,7 @@ Self-hosted bookmark manager: an Edge (Chromium, Manifest V3) extension plus a s
 - `Ctrl/Cmd+K` Spotlight: search everything, or paste a URL to save it. Page title, description, image and icon are fetched by the server.
 - Star, pin, bulk select (`Shift`/`Ctrl` click), move, delete, drag bookmarks onto categories and collections, drag a category onto another to nest it, import (HTML, JSON, CSV, OPML, Markdown, plain text, or any format via AI) and export (HTML, CSV, JSON, Markdown). Card size, spacing and an optional colour outline per category and hiding bookmarks that have no category and no tag are set in the view options. Drag a link onto the library to add it. Discover suggests new websites from your bookmarks (AI). Font and text size are adjustable. Settings can be exported and imported in another browser (theme, view options, smart lists, rules).
 - Four themes (Midnight, Daylight, Ocean, Graphite).
+- Notes: simple text notes on their own screen (previews left as list or grid, the note right), optionally linked to a category. Notes are web app only.
 - Same data and sync engine as the extension, so both always show the same library.
 
 **Extension and server:**
