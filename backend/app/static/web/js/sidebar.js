@@ -1,15 +1,16 @@
 import { boardDialog, categoryDialog, leaveBoardDialog, smartDialog } from "./dialogs.js";
 import { smart } from "./smartlists.js";
-import { addToBoard, canAddToBoard, canEdit, categoryTree, state, updateBookmarks } from "./state.js";
-import { h, hueOf, icon, saveStore, setChildren, store } from "./utils.js";
+import { addToBoard, canAddToBoard, canEdit, canMoveCategory, categoryTree, saveCategory, state, updateBookmarks } from "./state.js";
+import { h, hueOf, icon, saveStore, setChildren, store, toast } from "./utils.js";
 import { counts, setView, toggleTag, view } from "./view.js";
 
 export const dnd = { ids: [] }; // bookmark ids being dragged
 
 let collapsed = new Set(store("collapsed", []));
 let showAllTags = false;
+let dragCat = null; // id of the category being dragged
 
-function navItem({ ico, emoji, dot, label, count, active, onclick, onDrop, onEdit, depth = 0, twisty }) {
+function navItem({ ico, emoji, dot, label, count, active, onclick, onDrop, onEdit, depth = 0, twisty, onDropCat }) {
   const el = h("button", { class: "nav-item" + (active ? " active" : ""), type: "button", style: { paddingLeft: 8 + depth * 14 + "px" }, onclick },
     twisty ? h("span", { class: "twisty", onclick: (e) => { e.stopPropagation(); twisty.toggle(); } }, icon(twisty.open ? "down" : "right", 12)) : depth ? null : null,
     emoji ? h("span", { class: "emoji" }, emoji) : ico ? icon(ico) : null,
@@ -18,11 +19,32 @@ function navItem({ ico, emoji, dot, label, count, active, onclick, onDrop, onEdi
     h("span", { class: "count" }, count == null ? "" : String(count)),
     onEdit ? h("span", { class: "icon-btn edit", role: "button", title: "Edit", onclick: (e) => { e.stopPropagation(); onEdit(); } }, icon("edit", 13)) : null);
   if (onDrop) {
-    el.addEventListener("dragover", (e) => { if (dnd.ids.length) { e.preventDefault(); el.classList.add("drop"); } });
+    el.addEventListener("dragover", (e) => { if (dnd.ids.length || onDropCat?.accepts()) { e.preventDefault(); el.classList.add("drop"); } });
     el.addEventListener("dragleave", () => el.classList.remove("drop"));
-    el.addEventListener("drop", (e) => { e.preventDefault(); el.classList.remove("drop"); if (dnd.ids.length) onDrop([...dnd.ids]); dnd.ids = []; });
+    el.addEventListener("drop", (e) => {
+      e.preventDefault();
+      el.classList.remove("drop");
+      if (onDropCat?.accepts()) onDropCat.move();
+      else if (dnd.ids.length) onDrop([...dnd.ids]);
+      dnd.ids = [];
+    });
   }
   return el;
+}
+
+/** Drop target that puts the dragged category under `parentId` (null = top level). */
+function catTarget(root, parentId) {
+  return {
+    accepts: () => !!dragCat && canMoveCategory(dragCat, parentId),
+    move: () => {
+      const cat = state.categories.get(dragCat);
+      dragCat = null;
+      if (parentId && collapsed.delete(parentId)) saveStore("collapsed", [...collapsed]); // show where it went
+      saveCategory({ parent_id: parentId }, cat);
+      toast(parentId ? `“${cat.name}” moved into “${state.categories.get(parentId).name}”.` : `“${cat.name}” moved to the top level.`);
+      renderSidebar(root);
+    },
+  };
 }
 
 export function renderSidebar(root) {
@@ -44,20 +66,38 @@ export function renderSidebar(root) {
 
   // Categories (tree), honouring collapsed branches.
   const cats = [];
+  const top = catTarget(root, null);
+  const catHead = h("div", { class: "side-title cat-head" }, h("span", {}, "Categories"),
+    h("button", { class: "icon-btn", type: "button", title: "New category", onclick: () => categoryDialog() }, icon("plus", 14)));
+  catHead.addEventListener("dragover", (e) => { if (top.accepts()) { e.preventDefault(); catHead.classList.add("drop"); } });
+  catHead.addEventListener("dragleave", () => catHead.classList.remove("drop"));
+  catHead.addEventListener("drop", (e) => { e.preventDefault(); if (top.accepts()) top.move(); });
   let skipBelow = Infinity;
   for (const cat of categoryTree()) {
     if (cat.depth > skipBelow) continue;
     skipBelow = Infinity;
     const open = !collapsed.has(cat.id);
     if (cat.hasChildren && !open) skipBelow = cat.depth;
-    cats.push(navItem({
+    const item = navItem({
+      onDropCat: catTarget(root, cat.id),
       ico: cat.scope === "global" ? "globe" : "folder", label: cat.name, count: c.byCategory.get(cat.id) || 0, depth: cat.depth,
       active: m("category") && view.category === cat.id,
       onclick: () => setView({ mode: "category", category: cat.id }),
       onDrop: (ids) => updateBookmarks(ids, () => ({ collection_id: cat.id })),
       onEdit: () => categoryDialog({ existing: state.categories.get(cat.id) }),
       twisty: cat.hasChildren ? { open, toggle: () => { open ? collapsed.add(cat.id) : collapsed.delete(cat.id); saveStore("collapsed", [...collapsed]); renderSidebar(root); } } : null,
-    }));
+    });
+    if (canEdit(state.categories.get(cat.id))) {
+      item.draggable = true;
+      item.addEventListener("dragstart", (e) => {
+        dragCat = cat.id;
+        e.dataTransfer.setData("application/x-sbm-category", cat.id);
+        e.dataTransfer.effectAllowed = "move";
+        if (canMoveCategory(cat.id, null)) catHead.classList.add("armed");
+      });
+      item.addEventListener("dragend", () => { dragCat = null; catHead.classList.remove("armed", "drop"); });
+    }
+    cats.push(item);
   }
 
   const boards = [...state.boards.values()].sort((a, b) => a.name.localeCompare(b.name)).map((b) => navItem({
@@ -86,8 +126,7 @@ export function renderSidebar(root) {
     h("div", { class: "side-title" }, h("span", {}, "Smart lists"),
       h("button", { class: "icon-btn", type: "button", title: "New smart list", onclick: () => smartDialog() }, icon("plus", 14))),
     smartItems.length ? smartItems : h("div", { class: "muted", style: { padding: "4px 8px", fontSize: "12px" } }, "Save a search to keep it here"),
-    h("div", { class: "side-title" }, h("span", {}, "Categories"),
-      h("button", { class: "icon-btn", type: "button", title: "New category", onclick: () => categoryDialog() }, icon("plus", 14))),
+    catHead,
     cats.length ? cats : h("div", { class: "muted", style: { padding: "4px 8px", fontSize: "12px" } }, "No categories yet"),
     h("div", { class: "side-title" }, h("span", {}, "Collections"),
       h("button", { class: "icon-btn", type: "button", title: "New collection", onclick: () => boardDialog() }, icon("plus", 14))),

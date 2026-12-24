@@ -270,6 +270,12 @@ export function categoryAndDescendants(id) {
   return ids;
 }
 
+/** May category `id` become a child of `parentId` (null = top level)? Never below itself. */
+export function canMoveCategory(id, parentId) {
+  const c = state.categories.get(id);
+  return !!c && canEdit(c) && (c.parent_id || null) !== parentId && !(parentId && categoryAndDescendants(id).has(parentId));
+}
+
 /** Categories as a flat list with depth, children sorted by name. */
 export function categoryTree() {
   const byParent = new Map();

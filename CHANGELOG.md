@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.21.0
+
+- Drag a category onto another category to make it a subcategory (web app sidebar and extension 0.5.2). Its own subcategories and bookmarks come along. Drop it on the **Categories** heading to move it back to the top level. A category cannot be dropped into its own subcategory.
+
 ## 0.20.1
 
 - Larger title text on preview tiles (web app and extension 0.5.1).

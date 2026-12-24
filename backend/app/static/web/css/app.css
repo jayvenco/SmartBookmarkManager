@@ -67,6 +67,11 @@ kbd { padding: 1px 6px; border: 1px solid var(--border); border-radius: 5px; fon
 .nav-item .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
 .dropzone { margin: 6px 4px; padding: 9px; border: 1px dashed var(--border); border-radius: 8px; color: var(--muted); font-size: calc(var(--fs, 13px) * 0.857); text-align: center; }
 .dropzone.drop { border-color: var(--accent); color: var(--text); background: var(--accent-soft); }
+/* While a subcategory is dragged, the "Categories" heading is the way back to the top level. */
+.cat-head { border: 1px dashed transparent; border-radius: 8px; }
+.cat-head.armed { border-color: var(--border); }
+.cat-head.armed > span::after { content: " · drop here for top level"; text-transform: none; letter-spacing: 0; }
+.cat-head.drop { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
 .tag-cloud { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 6px; }
 
 /* ---------- tag chips ---------- */

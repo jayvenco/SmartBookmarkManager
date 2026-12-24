@@ -62,3 +62,7 @@ li.tile-item.archived { opacity: .6; }
 .layout.no-side { grid-template-columns: 1fr; }
 .layout.no-side aside { display: none; }
 header #new-bookmark { white-space: nowrap; }
+
+/* Dragging categories: onto a category = into it, onto the heading = top level. */
+nav button.item.drop, #cat-head.drop { outline: 2px dashed var(--accent); outline-offset: -2px; }
+#cat-head.armed > span::after { content: " · drop here for top level"; text-transform: none; letter-spacing: 0; }

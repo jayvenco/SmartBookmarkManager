@@ -89,6 +89,7 @@ function render() {
   );
 
   const cols = $("collections");
+  const editable = (c) => c.scope !== "global" || data.user?.role === "admin" || c.owner_id === data.user?.id;
   cols.replaceChildren(
     ...flattenCollections(data.collections).map((c) => {
       const count = bms.filter((b) => b.collection_id === c.id && b.status !== "archived").length;
@@ -99,7 +100,17 @@ function render() {
         () => setView("collection", c.id)
       );
       btn.addEventListener("dblclick", () => openCollectionDialog(c));
-      btn.title = "Double-click to rename, move or delete";
+      btn.title = "Double-click to rename, move or delete. Drag onto another category to make it a subcategory.";
+      if (editable(c)) {
+        btn.draggable = true;
+        btn.addEventListener("dragstart", (e) => {
+          dragCategory = c.id;
+          e.dataTransfer.setData("application/x-sbm-category", c.id);
+          if (canMoveCategory(c.id, null)) $("cat-head").classList.add("armed");
+        });
+        btn.addEventListener("dragend", endCategoryDrag);
+      }
+      categoryDropTarget(btn, c.id);
       return btn;
     })
   );
@@ -111,6 +122,35 @@ function render() {
   $("clear-tags").classList.toggle("hidden", state.tags.size === 0);
 
   renderList();
+}
+
+// ---------- drag a category onto another one ----------
+let dragCategory = null;
+
+/** May category `id` become a child of `parentId` (null = top level)? Never below itself. */
+function canMoveCategory(id, parentId) {
+  const c = data.collections.find((x) => x.id === id);
+  return !!c && (c.parent_id || null) !== parentId && !(parentId && descendantIds(id).has(parentId));
+}
+
+function endCategoryDrag() {
+  dragCategory = null;
+  $("cat-head").classList.remove("armed", "drop");
+}
+
+function categoryDropTarget(node, parentId) {
+  const accepts = () => !!dragCategory && canMoveCategory(dragCategory, parentId);
+  node.addEventListener("dragover", (e) => { if (accepts()) { e.preventDefault(); node.classList.add("drop"); } });
+  node.addEventListener("dragleave", () => node.classList.remove("drop"));
+  node.addEventListener("drop", async (e) => {
+    e.preventDefault();
+    node.classList.remove("drop");
+    if (!accepts()) return;
+    const moved = data.collections.find((c) => c.id === dragCategory);
+    endCategoryDrag();
+    await saveCollection({ parent_id: parentId }, moved);
+    load();
+  });
 }
 
 function toggleTag(tag) {
@@ -338,6 +378,7 @@ function openCollectionDialog(c = null) {
 }
 
 $("add-collection").addEventListener("click", () => openCollectionDialog());
+categoryDropTarget($("cat-head"), null);
 $("coll-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const fields = { name: $("c-name").value.trim(), parent_id: $("c-parent").value || null };
